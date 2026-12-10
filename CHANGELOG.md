@@ -4,7 +4,7 @@ Every change is listed here. Versions: firmware MAJOR.MINOR.PATCH, PCB and enclo
 
 ## Unreleased
 
-- Nothing yet.
+- Source scripts: `bom.py` and `schematic.py` now create their `source/docs/` output folder themselves; the empty placeholder file and a stray generated copy of `wiring_lid.png` are removed, and both are now ignored by git. No change to the board, enclosure or firmware.
 
 ## 1.0.0 – 2026-12-09
 
