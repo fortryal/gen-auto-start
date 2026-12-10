@@ -1,0 +1,34 @@
+Gen Auto-Start Controller
+Copyright (c) 2026 Ryan Fortelney
+
+This work, meaning everything in this repository (the PCB and enclosure design
+files, the firmware, the documentation, the pictures and the scripts), is
+licensed under the Creative Commons Attribution-NonCommercial-NoDerivatives 4.0
+International License (CC BY-NC-ND 4.0).
+
+To view a copy of this license, visit
+https://creativecommons.org/licenses/by-nc-nd/4.0/
+The full legal text is at
+https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode
+
+What this means in practice (a plain-language summary, not a substitute for the
+license itself):
+
+- You may download these files and build the controller for your own personal,
+  non-commercial use. Changes you make for yourself are up to you.
+- You may share the files only unchanged, with credit to the author and a link
+  to this license, and never for money.
+- You may not share or publish changed versions of the files.
+- You may not sell the files, controllers built from them, or kits, boards or
+  enclosures made from them, and you may not use them for any commercial
+  purpose.
+
+For any use the license does not allow, ask the author first.
+
+NO WARRANTY. This project is provided "as is", without warranty of any kind. It
+switches a generator automatically and connects to mains voltage; you build and
+use it entirely at your own risk.
+
+Predator, WEN and SunGold Power are trademarks of their respective owners. This
+project is not affiliated with or endorsed by any of them; the names are used
+only to say what it works with.
