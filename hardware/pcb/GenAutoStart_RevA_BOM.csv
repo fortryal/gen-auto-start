@@ -1,0 +1,60 @@
+References,Qty,Value / description,Footprint,Manufacturer part,LCSC,Fitted by
+"C1, C1B",2,2.2uF 100V,C1210,PSA FS32X225K101EGG 1210 2.2uF 100V X7R,C153036,JLCPCB
+C2,1,4.7uF,C0805,0805 4.7uF >=10V X5R/X7R,C1779,JLCPCB
+"C3, C4, C8, C10",4,100nF,C0603,0603 100nF 50V X7R,C14663,JLCPCB
+"C5, C7, C9, C17",4,22uF 10V,C0805,0805 22uF 10V X5R,C45783,JLCPCB
+C6,1,10uF 25V,C0805,0805 10uF 25V X5R,C15850,JLCPCB
+C11,1,1uF,C0603,0603 1uF 25V X7R,C15849,JLCPCB
+C12,1,100uF 10V,TANT6032,Kyocera AVX TAJC107K010RNJ 100uF 10V tantalum case C 6032,C8649,JLCPCB
+"C13, C14, C15",3,10nF,C0603,0603 10nF 50V X7R,C57112,JLCPCB
+C16,1,100nF,C0603,0603 100nF 50V X7R (feed-forward across R24 - MP9486A needs it with a tantalum output cap),C14663,JLCPCB
+D1,1,M7,SMA,M7 (1N4007 SMA),C95872,JLCPCB
+D2,1,SMAJ64A,SMA,Littelfuse SMAJ64A,C315988,JLCPCB
+"D3, D5",2,SS14,SMA,SS14,C2480,JLCPCB
+"D4, D6",2,1N4148W,SOD123,1N4148W,C81598,JLCPCB
+D7,1,SS110,SMA,"SS110 (1 A 100 V Schottky, SMA)",C18199178,JLCPCB
+D8,1,red LED,LED0805,0805 red LED (on-board power light),C84256,JLCPCB
+F1,1,1A 63V T,F1206,Littelfuse 0468001.NRHF 1A 63V slow-blow (rides through hot-plug inrush),C45157,JLCPCB
+J5,1,USB-C,USBC,HRO TYPE-C-31-M-12,C165948,JLCPCB
+L1,1,33uH 1.4A,IND6045,"CENKER CKCS6045-33uH/M (Isat 1.45 A, 6x6 mm)",C354635,JLCPCB
+"Q1, Q2, Q3",3,MMBT3904,SOT23,MMBT3904,C7420353,JLCPCB
+R1,1,150k,R1206,1206 150k 5% (Vbat cal trims the reading),C2907431,JLCPCB
+R2,1,6.8k,R0603,0603 6.8k 1%,C23212,JLCPCB
+R3,1,470,R0805,0805 470R,C17710,JLCPCB
+"R4, R5",2,10k,R0603,0603 10k,C25804,JLCPCB
+R6,1,22k,R0603,0603 22k,C31850,JLCPCB
+"R7, R8",2,5.1k,R0603,0603 5.1k 1%,C23186,JLCPCB
+R10,1,1k,R0603,0603 1k,C21190,JLCPCB
+"R11, R12, R13, R14",4,1k,R0603,0603 1k 1%,C21190,JLCPCB
+"R15, R16",2,4.7k,R0603,0603 4.7k,C23162,JLCPCB
+"R17, R18, R19, R25, R26, R27",6,10k,R0603,0603 10k 1%,C25804,JLCPCB
+"R20, R21, R22, R23",4,33k 1W,R2512,2512 33k 2W 200V,C175474,JLCPCB
+R24,1,240k,R0603,0603 240k 1%,C4197,JLCPCB
+SW1,1,RESET,TACT5,XKB TS-1187A-B-A-B tact switch,C318884,JLCPCB
+SW2,1,BOOT,TACT5,XKB TS-1187A-B-A-B tact switch,C318884,JLCPCB
+U1,1,ESP32-S3-WROOM-1-N16R8,WROOM1,ESP32-S3-WROOM-1-N16R8,C2913202,JLCPCB
+U2,1,MP9486A,SOIC8EP,MPS MP9486AGN-Z (100 V 1 A buck),C404013,JLCPCB
+U3,1,AP2114H-3.3,SOT223,"Diodes AP2114H-3.3TRG1 (1 A LDO, 0.45 V dropout)",C150716,JLCPCB
+U4,1,PC817S,SMDIP4,PC817SA,C41416269,JLCPCB
+U5,1,LTV-814S,SMDIP4,Lite-On LTV-814S-TA1-A,C108051,JLCPCB
+U6,1,SRV05-4,SOT236,SRV05-4-P-T7 (USB ESD protection),C85364,JLCPCB
+U7,1,E07-400M10S,E07,"Ebyte E07-400M10S (CC1101 433 MHz, IPEX antenna socket)",C2965513,JLCPCB
+BZ1,1,5V buzzer,BUZ12,"TMB12A05 12 mm 5 V active buzzer, 7.6 mm pitch",C781860,JLCPCB (through-hole)
+J1,1,BATT 12-60V,TERM2,Kangnex WJ500V-5.08-2P,C8465,JLCPCB (through-hole)
+J2,1,INV DRY,TERM2,Kangnex WJ500V-5.08-2P,C8465,JLCPCB (through-hole)
+J8,1,OLED,XH4,JST B4B-XH-A(LF)(SN),C144395,JLCPCB (through-hole)
+J9,1,ENCODER,XH5,JST B5B-XH-A(LF)(SN),C157991,JLCPCB (through-hole)
+J12,1,BACK,XH2,JST B2B-XH-A(LF)(SN),C158012,JLCPCB (through-hole)
+J13,1,LEDS,XH4,JST B4B-XH-A(LF)(SN),C144395,JLCPCB (through-hole)
+J14,1,AC SENSE L/N,TERM2,Kangnex WJ500V-5.08-2P (250 V),C8465,JLCPCB (through-hole)
+(OLED),1,"1.3"" OLED 128x64 SH1106, I2C, 4-pin (GND VCC SCL SDA), 35.4 x 33.5 mm",module,generic,,"Lid: behind the window, pins toward the bottom; 4x M3x6 self-tapping through its corner holes into the lid bosses"
+(ENC),1,"EC11 rotary encoder with push switch, panel mount (M7 threaded bushing + nut), 6 mm D-shaft ~20 mm",panel,generic EC11 with M7 bushing,,"Lid: 7.2 mm hole, nut on top"
+(KNOB),1,Knob for 6 mm D-shaft,,generic,,Lid
+(BTN),1,"12 mm panel-mount momentary push button, normally open",panel,generic,,"Lid: 12.2 mm hole, nut underneath"
+(LED),3,"5 mm LEDs: 2 green (PWR, RUN), 1 red (FAULT) + 3 plastic 5 mm LED panel holders (6 mm hole)",panel,generic,,Lid: 6.2 mm holes
+(PIG),1,"IPEX (U.FL / IPEX-1) to SMA-female bulkhead pigtail, 15 cm, 1.13 mm cable",,generic,,Radio module U7 to the gland plate
+(ANT),1,433 MHz SMA antenna,,generic,,"Gland plate, between BATT and DRY"
+(LEADS),4,"JST XH 2.5 mm pre-wired plugs, 10 cm, single-ended: one each 2-, 4-, 4- and 5-pin",,"generic ""JST XH pre-crimped cable""",,"Plug at the board, wires soldered to the lid parts"
+(GLAND),3,PG7 cable gland (3-6.5 mm cable),,generic,,Enclosure
+(HW),12,8x M3x6 self-tapping (4 board + 4 OLED) + 4x M3x10 self-tapping (lid) - no inserts,,generic,,Enclosure
+(FUSE),2,Inline 5x20 mm fuse holder with 2 A ceramic time-delay fuse Littelfuse 0477002.MXP (one battery + one AC sense),,generic,,At the tap points
