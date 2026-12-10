@@ -28,6 +28,8 @@ off = [
     ('(HW)', 12, '8x M3x6 self-tapping (4 board + 4 OLED) + 4x M3x10 self-tapping (lid) - no inserts', '', 'generic', '', 'Enclosure'),
     ('(FUSE)', 2, 'Inline 5x20 mm fuse holder with 2 A ceramic time-delay fuse Littelfuse 0477002.MXP (one battery + one AC sense)', '', 'generic', '', 'At the tap points'),
 ]
+import os
+os.makedirs('../docs', exist_ok=True)
 with open('../docs/GenAutoStart_RevA_BOM.csv', 'w', newline='') as f:
     w = csv.writer(f)
     w.writerow(['References', 'Qty', 'Value / description', 'Footprint', 'Manufacturer part', 'LCSC', 'Fitted by'])

@@ -138,6 +138,8 @@ for pg in range(0, len(lines), per):
         s.t(3, y, n, ha='left', fs=7, fontweight='bold', family='monospace')
         s.t(24, y, txt, ha='left', fs=6.6, family='monospace')
     pages.append(s)
+import os
+os.makedirs('../docs', exist_ok=True)
 with PdfPages('../docs/GenAutoStart_RevA_schematic.pdf') as pdf:
     for p in pages:
         pdf.savefig(p.fig)
