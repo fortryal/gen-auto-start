@@ -116,9 +116,15 @@ textarea{width:100%;min-height:120px}
 .led{width:12px;height:12px;border-radius:50%;background:#3a3d42;border:1px solid rgba(0,0,0,.3)}
 .led.g.on{background:#2ad15a;box-shadow:0 0 8px #2ad15a}.led.r.on{background:#ff3b30;box-shadow:0 0 8px #ff3b30}
 #lBuz{color:var(--mute)}#lBuz.on{color:var(--accInk)}
-.ctl{display:grid;grid-template-columns:56px 1fr 56px;gap:10px;align-items:center;margin-top:14px}
-.ctl button{min-height:56px;font-size:22px}
-.knob{border-radius:50%!important;width:96px;height:96px;margin:0 auto;font-size:15px!important;font-weight:700;background:radial-gradient(circle at 40% 35%,#55595f,#24262a)!important;color:#fff!important;border:3px solid #15171a!important}
+.ctl{display:flex;justify-content:center;margin-top:14px}
+.knobwrap{position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle,#1c1e21 62%,#2c2f33 63%,#1c1e21 70%);display:flex;align-items:center;justify-content:center}
+.knob{width:108px;height:108px;border-radius:50%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;outline:none;
+ background:repeating-conic-gradient(from 0deg,#3a3d42 0 4deg,#26282c 4deg 9deg);border:3px solid #15171a;box-shadow:0 4px 10px rgba(0,0,0,.45);transition:transform .06s}
+.knob::before{content:"";position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5a5e65,#2a2c30);box-shadow:inset 0 1px 2px rgba(255,255,255,.15)}
+.knob::after{content:"";position:absolute;left:50%;top:9px;width:4px;height:26px;margin-left:-2px;border-radius:2px;background:#ff5a1f}
+.knob:focus-visible{box-shadow:0 0 0 3px #ff5a1f}
+.knob.down{filter:brightness(.82)}
+.knob.grab{cursor:grabbing}
 .back2{margin-top:10px;width:100%;font-weight:700;letter-spacing:.04em}
 .kh{font-size:13px;color:var(--mute);margin:10px 0 0}
 .sim h2{margin:0 0 4px;font-size:20px}
@@ -138,9 +144,9 @@ textarea{width:100%;min-height:120px}
 <p>The controller's own screen, knob and BACK button. It runs the same generator as the web page.</p>
 <div class="scr"><canvas id="oled" width="128" height="64" tabindex="0" aria-label="Controller display. Arrow keys turn the knob, Enter presses, Escape is BACK."></canvas><div id="oledOff">Screen off. Turn or press to wake it.</div></div>
 <div class="leds"><span><i class="led g on"></i>PWR</span><span><i class="led g" id="lRun"></i>RUN</span><span><i class="led r" id="lFlt"></i>FAULT</span><span id="lBuz"><i class="ti ti-volume" aria-hidden="true"></i> Buzzer</span></div>
-<div class="ctl"><button id="kL" aria-label="Turn knob left"><i class="ti ti-rotate" aria-hidden="true"></i></button><button id="kP" class="knob" aria-label="Press knob, hold to go back">PRESS</button><button id="kR" aria-label="Turn knob right"><i class="ti ti-rotate-clockwise" aria-hidden="true"></i></button></div>
+<div class="ctl"><div class="knobwrap"><div id="kP" class="knob" tabindex="0" role="slider" aria-label="Knob: drag around it to turn, click to press, hold 1 second to go back. Arrow keys turn, Enter presses."></div></div></div>
 <button id="kB" class="back2">BACK</button>
-<p class="kh">Hold the knob for 1 second to go back. With the screen selected: arrow keys turn, Enter presses, Esc is BACK. Scrolling over the screen turns the knob.</p>
+<p class="kh">Works like the real one: drag around the knob to turn it, one step per click (20 per turn); click it to press; hold it for 1 second to go back. The mouse wheel over the knob or screen also turns it. With the knob or screen selected: arrow keys turn, Enter presses, Esc is BACK.</p>
 </section>
 <aside class="sim" aria-label="Test controls">
 <h2>Test controls</h2>
@@ -150,7 +156,7 @@ textarea{width:100%;min-height:120px}
 <div class="sw"><span>Generator refuses to stop</span><button class="tog" id="sNoStop" aria-label="Generator refuses to stop"></button></div>
 <div class="sw"><span>Radio module missing</span><button class="tog" id="sRadio" aria-label="Radio module missing"></button></div>
 <div class="sw"><span>AC sense leads unplugged</span><button class="tog" id="sLeads" aria-label="AC sense leads unplugged"></button></div>
-<div class="sw" style="display:block"><div style="display:flex;justify-content:space-between"><span>Battery resting voltage</span><b id="sBatV">12.8 V</b></div><input type="range" id="sBat" min="10.5" max="14.5" step="0.1" value="12.8" aria-label="Battery voltage"></div>
+<div class="sw" style="display:block"><div style="display:flex;justify-content:space-between"><span>Battery resting voltage</span><b id="sBatV">48.0 V</b></div><input type="range" id="sBat" min="40" max="60" step="0.1" value="48" aria-label="Battery voltage"></div>
 <p style="margin:14px 0 6px">Time speed</p>
 <div class="seg" id="sSp" style="grid-template-columns:repeat(3,1fr)"><button data-v="1" class="on">1×</button><button data-v="10">10×</button><button data-v="60">60×</button></div>
 <div class="r2"><button id="sStall">Make it stall</button><button id="sEx">Exercise run soon</button></div>
@@ -191,7 +197,7 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.gens)||!S.cfg)S=fresh();
 const mig=d=>{if(d.cfg)for(const k in CFG0)if(d.cfg[k]==null)d.cfg[k]=CFG0[k];if(d.cfg&&d.cfg.off_conf_s==null)d.cfg.off_conf_s=10;if(d.cfg&&d.cfg.tries==null){const a=(d.gens[d.active||0]||{}).t||{};d.cfg.run_conf_s=a.run_conf_s||10;d.cfg.tries=a.start_tries||3;d.cfg.retry_wait_s=a.retry_wait_s||20}d.gens.forEach(g=>{if(g.t){delete g.t.run_conf_s;delete g.t.start_tries;delete g.t.retry_wait_s}});if(d.cfg&&d.cfg.buzzer!=null){d.cfg.beep_start=d.cfg.beep_alarm=d.cfg.buzzer;delete d.cfg.buzzer}if(d.cfg&&d.cfg.detect&&d.cfg.detect!=='BLIND')d.cfg.detect='AC';if(d.mode==='off')d.mode='manual';if(d.cfg&&!d.cfg.detect){const a=d.gens[d.active||0];d.cfg.detect=a&&a.t&&a.t.detect==='BLIND'?'BLIND':'AC'}d.gens.forEach(g=>{if(g.t)delete g.t.detect;const t=g.t||(g.t={...MK[g.make||'custom'].t});if(t.start_ms==null){t.start_ms=t.stop_ms=t.press_ms||500;delete t.press_ms}});return d};mig(S);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const R0=()=>({range:'m',hist:seedHist(),acc:{h:null,d:null},st:'IDLE',stT:0,tr:1,why:'',runT:0,offT:0,reqT:0,eng:false,confT:0,req:false,fail:false,vbat:12.8,nextEx:S.cfg.ex_int_h*3600,speed:1,un:false,gv:-1,wiz:null,fmsg:'',lastLog:-1,hz:0,engT:0,hzH:[],vset:12.8,vbH:[],chg:0,clk:0,unx:[],str:1,offAt:-1,nostop:false,offC:0});
+const R0=()=>({range:'m',hist:seedHist(),acc:{h:null,d:null},st:'IDLE',stT:0,tr:1,why:'',runT:0,offT:0,reqT:0,eng:false,confT:0,req:false,fail:false,vbat:48,nextEx:S.cfg.ex_int_h*3600,speed:1,un:false,gv:-1,wiz:null,fmsg:'',lastLog:-1,hz:0,engT:0,hzH:[],vset:48,vbH:[],chg:0,clk:0,unx:[],str:1,offAt:-1,nostop:false,offC:0});
 function seedHist(){
  const h={hz:[],vb:[],rq:[]},d={hz:[],vb:[],rq:[]},rnd=(a)=>(Math.random()-.5)*a;
  for(let i=0;i<96;i++){const run=(i>20&&i<26)||(i>70&&i<74),v=12.4+0.35*Math.sin(i/96*2*Math.PI)+(run?0.9:0);
@@ -254,7 +260,7 @@ function finish(){
 }
 function acUpdate(dt){
  R.chg=Math.min(1,Math.max(0,R.chg+(R.eng&&!R.noleads||R.eng?dt/60:-dt/120)));
- R.vbat=Math.round((R.vset+0.9*R.chg+(Math.random()-.5)*0.04)*(S.cfg.vbat_cal||1)*100)/100;
+ R.vbat=Math.round((R.vset+3.6*R.chg+(Math.random()-.5)*0.15)*(S.cfg.vbat_cal||1)*100)/100;
  R.engT=R.eng?R.engT+dt:0;
  if(!R.eng||R.noleads){R.hz=0;return}
  const inv=gen()&&gen().make==='wen',ramp=Math.max(0,4-Math.max(R.engT,R.confT))*1.4,j=(Math.random()-.5)*(inv?0.1:1.2);
@@ -294,7 +300,7 @@ function rqchart(){
 }
 const spark=()=>R.range==='m'?chart(R.hzH,0,70,null,'','AC frequency',[0,20,40,60],v=>v+' Hz'):bchart(R.hist[R.range].hz,0,70,'AC frequency',[0,20,40,60],v=>v+' Hz',R.range);
 function batBlock(){
- const H=R.vbH.length?R.vbH:[R.vbat],mn=Math.min(...H),mx=Math.max(...H),lo=Math.floor((mn-0.3)*2)/2,hi=Math.max(lo+1.5,Math.ceil((mx+0.3)*2)/2);
+ const H=R.vbH.length?R.vbH:[R.vbat],mn=Math.min(...H),mx=Math.max(...H),lo=Math.floor(mn-1),hi=Math.max(lo+4,Math.ceil(mx+1));
  return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="color:var(--mute)">Battery</span><span style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${R.vbat.toFixed(2)} V</span></div>${chart(H,lo,hi,null,'','Battery voltage')}</div>`;
 }
 function acBlock(){
@@ -390,7 +396,7 @@ function updHome(){
  const v=hv();for(const k in v){const e=document.getElementById(k);if(e){e.textContent=v[k];e.style.display=v[k]?'':'none'}}
  const a=$('#acx'),b=$('#batx'),q=$('#invx');if(q)q.innerHTML=rqchart();
  if(a){a.style.display=blindAC()?'none':'block';if(!blindAC())a.innerHTML=spark()}
- if(b){const r=R.range,B=r==='m'?null:R.hist[r].vb,H=r==='m'?(R.vbH.length?R.vbH:[R.vbat]):(B.length?B.flatMap(p=>[p[0],p[2]]):[R.vbat]),mn=Math.min(...H),mx=Math.max(...H),lo=Math.floor((mn-0.3)*2)/2,hi=Math.max(lo+1.5,Math.ceil((mx+0.3)*2)/2),f=v=>v.toFixed(1)+' V';b.innerHTML=r==='m'?chart(H,lo,hi,null,'','Battery voltage',null,f):bchart(B,lo,hi,'Battery voltage',[lo,(lo+hi)/2,hi],f,r)}
+ if(b){const r=R.range,B=r==='m'?null:R.hist[r].vb,H=r==='m'?(R.vbH.length?R.vbH:[R.vbat]):(B.length?B.flatMap(p=>[p[0],p[2]]):[R.vbat]),mn=Math.min(...H),mx=Math.max(...H),lo=Math.floor(mn-1),hi=Math.max(lo+4,Math.ceil(mx+1)),f=v=>v.toFixed(1)+' V';b.innerHTML=r==='m'?chart(H,lo,hi,null,'','Battery voltage',null,f):bchart(B,lo,hi,'Battery voltage',[lo,(lo+hi)/2,hi],f,r)}
 }
 function vHome(){
  return `${S.cfg.ap_pass==='generator'&&S.cfg.web_en?`<div class="note bad" style="align-items:flex-start"><i class="ti ti-shield-exclamation" aria-hidden="true" style="margin-top:3px"></i><span style="flex:1">The box's own Wi-Fi still uses the default password. Anyone nearby could join it. <a href="#prefs">Change it in Settings</a>.</span></div>`:''}<div class="hero" id="hero">${hero()}</div>
@@ -674,7 +680,7 @@ $('#sBat').oninput=e=>{R.vset=+e.target.value;R.vbat=R.vset;$('#sBatV').textCont
 document.querySelectorAll('#sSp button').forEach(b=>b.onclick=()=>{R.speed=+b.dataset.v;document.querySelectorAll('#sSp button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#sStall').onclick=()=>{if(!R.eng){toast('The engine is not running');return}R.eng=false;toast(S.cfg.detect==='BLIND'?'Engine stopped. The box can\'t tell.':'Engine stopped')};
 $('#sEx').onclick=()=>{if(!S.cfg.ex_en){toast('Exercise runs are off in Settings');return}R.nextEx=5;liveUpdate()};
-$('#sReset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}S=fresh();R=R0();['#sReq','#sFail','#sLeads','#sNoStop','#sRadio'].forEach(i=>$(i).classList.remove('on'));$('#sBat').value=12.8;$('#sBatV').textContent='12.8 V';document.querySelectorAll('#sSp button').forEach(x=>x.classList.toggle('on',x.dataset.v==='1'));location.hash='#home';render();toast('Simulator reset')};
+$('#sReset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}S=fresh();R=R0();['#sReq','#sFail','#sLeads','#sNoStop','#sRadio'].forEach(i=>$(i).classList.remove('on'));$('#sBat').value=48;$('#sBatV').textContent='48.0 V';document.querySelectorAll('#sSp button').forEach(x=>x.classList.toggle('on',x.dataset.v==='1'));location.hash='#home';render();toast('Simulator reset')};
 
 
 /* ================= front panel (128x64 OLED, knob, BACK) ================= */
@@ -839,14 +845,23 @@ function backK(){if(wake())return;const t=top();
  if(t.k==='home'){if(R.st==='FAULT'&&!R.mute){R.mute=true;log('Alarm silenced at the box');flash('Alarm silenced');render()}return}
  if(t.k==='wiz'){O.wz=null}
  pop()}
-$('#kL').onclick=()=>turn(-1);$('#kR').onclick=()=>turn(1);$('#kB').onclick=backK;
-const kp=$('#kP');
-kp.addEventListener('pointerdown',()=>{O.hold=setTimeout(()=>{O.hold='done';backK()},800)});
-kp.addEventListener('pointerup',()=>{if(O.hold==='done'){O.hold=null;return}clearTimeout(O.hold);O.hold=null;pressK()});
-kp.addEventListener('pointerleave',()=>{if(O.hold&&O.hold!=='done')clearTimeout(O.hold);O.hold=null});
-kp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pressK()}});
-cv.addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowRight'||k==='ArrowDown'){e.preventDefault();turn(1)}else if(k==='ArrowLeft'||k==='ArrowUp'){e.preventDefault();turn(-1)}else if(k==='Enter'||k===' '){e.preventDefault();pressK()}else if(k==='Escape'||k==='Backspace'){e.preventDefault();backK()}});
-let wacc=0;cv.addEventListener('wheel',e=>{e.preventDefault();wacc+=e.deltaY;if(Math.abs(wacc)>=40){turn(wacc>0?1:-1);wacc=0}},{passive:false});
+$('#kB').onclick=backK;
+/* The knob works like the EC11 encoder on the box: 20 detents per turn (18 degrees each), one step per detent;
+   a press without turning is a click; held still for 1 s it is BACK (as the firmware does). */
+const kp=$('#kP'),DET=18;let kAng=0,kDrag=null;
+const kAngle=e=>{const r=kp.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
+const kTurn=d=>{kAng+=d*DET;kp.style.transform='rotate('+kAng+'deg)';turn(d);try{navigator.vibrate&&navigator.vibrate(4)}catch(e){}};
+kp.addEventListener('pointerdown',e=>{e.preventDefault();kp.setPointerCapture(e.pointerId);kp.classList.add('down','grab');
+ kDrag={a:kAngle(e),acc:0,moved:false,held:false,t:setTimeout(()=>{if(kDrag&&!kDrag.moved){kDrag.held=true;kp.classList.remove('down');backK()}},1000)}});
+kp.addEventListener('pointermove',e=>{if(!kDrag)return;const a=kAngle(e);let d=a-kDrag.a;if(d>180)d-=360;if(d<-180)d+=360;kDrag.a=a;kDrag.acc+=d;
+ if(Math.abs(kDrag.acc)>6&&!kDrag.moved){kDrag.moved=true;clearTimeout(kDrag.t);kp.classList.remove('down')}
+ while(kDrag.acc>=DET){kDrag.acc-=DET;kTurn(1)}while(kDrag.acc<=-DET){kDrag.acc+=DET;kTurn(-1)}});
+const kEnd=e=>{if(!kDrag)return;clearTimeout(kDrag.t);kp.classList.remove('down','grab');const k=kDrag;kDrag=null;if(e.type==='pointerup'&&!k.moved&&!k.held)pressK()};
+kp.addEventListener('pointerup',kEnd);kp.addEventListener('pointercancel',kEnd);
+kp.addEventListener('keydown',e=>{const k=e.key;if(k==='Enter'||k===' '){e.preventDefault();pressK()}else if(k==='ArrowRight'||k==='ArrowDown'){e.preventDefault();kTurn(1)}else if(k==='ArrowLeft'||k==='ArrowUp'){e.preventDefault();kTurn(-1)}else if(k==='Escape'||k==='Backspace'){e.preventDefault();backK()}});
+let kw=0;kp.addEventListener('wheel',e=>{e.preventDefault();kw+=e.deltaY;if(Math.abs(kw)>=40){kTurn(kw>0?1:-1);kw=0}},{passive:false});
+cv.addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowRight'||k==='ArrowDown'){e.preventDefault();kTurn(1)}else if(k==='ArrowLeft'||k==='ArrowUp'){e.preventDefault();kTurn(-1)}else if(k==='Enter'||k===' '){e.preventDefault();pressK()}else if(k==='Escape'||k==='Backspace'){e.preventDefault();backK()}});
+let wacc=0;cv.addEventListener('wheel',e=>{e.preventDefault();wacc+=e.deltaY;if(Math.abs(wacc)>=40){kTurn(wacc>0?1:-1);wacc=0}},{passive:false});
 $('#sBoot').onclick=()=>{const keep={vset:R.vset,speed:R.speed,un:R.un,req:R.req,fail:R.fail,noleads:R.noleads,nostop:R.nostop,radioBad:R.radioBad};R=R0();Object.assign(R,keep);R.nextEx=S.cfg.ex_boot_m>0?S.cfg.ex_boot_m*60:S.cfg.ex_int_h*3600;O.st=[{k:'home',p:0}];O.wz=null;O.off=false;log('Box restarted'+(S.cfg.ex_boot_m>0&&S.cfg.ex_en?`: exercise run in ${S.cfg.ex_boot_m} min`:''));render();toast('Box restarted')};
 
 /* ---- per-tick: LEDs, buzzer, sleep ---- */

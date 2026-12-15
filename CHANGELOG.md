@@ -47,7 +47,7 @@ Firmware 1.1.0: a simpler web page and front panel. PCB Rev A and Enclosure Rev 
 
 **Tests and tools**
 - New `test_api.py` (logins, passwords, adding and switching generators, backup and restore including a 1.0.0 backup, delete and resets), `test_panel.py` (front panel menus) and `test_page.py` (the web page in a browser), run against the new desktop test bench `devserver.py`, which simulates a Predator, its fob, the inverter and the AC sense. They replace `test_webradio`, `test_protect`, `test_backup`, `test_profiles` and `test_factory`.
-- `docs/simulator.html` is now the 1.1.0 simulator (web page and box side by side). The PCB view with its lessons moves to `docs/board_explorer.html`.
+- `docs/simulator.html` is now the 1.1.0 simulator (web page and box side by side), with a 48 V battery and a knob that works like the real encoder: drag to turn it one click at a time, click to press, hold 1 s for Back. The PCB view with its lessons moves to `docs/board_explorer.html`.
 - `source/web/` holds the web page source and `build.py`, which builds `firmware/www.gz`.
 
 ### Source scripts
