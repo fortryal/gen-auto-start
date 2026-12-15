@@ -40,7 +40,7 @@ Built and tested with a **Predator 5000** inverter generator (Harbor Freight 701
 | [`firmware/`](firmware) | The files to copy onto the board: seven MicroPython files and the web page `www.gz` |
 | [`hardware/pcb/`](hardware/pcb) | Gerbers (and `GenAutoStart_RevA_gerbers.zip`), JLCPCB BOM and CPL files, full BOM, schematic |
 | [`hardware/enclosure/`](hardware/enclosure) | STL files and a Bambu Studio print plate |
-| [`source/`](source) | The scripts that generate the board, enclosure, diagrams, web page (`web/build.py`), simulator, board explorer, manuals (`manual/build_manual.py`) and walkthrough (`walkthrough/make_pdf.py`), plus the firmware tests |
+| [`source/`](source) | *Optional, not needed to build or use the controller.* The scripts that generate the board, enclosure, diagrams, web page (`web/build.py`), simulator, board explorer, manuals (`manual/build_manual.py`) and walkthrough (`walkthrough/make_pdf.py`), plus the firmware tests |
 
 ## Getting started
 
@@ -52,9 +52,9 @@ Built and tested with a **Predator 5000** inverter generator (Harbor Freight 701
 
 Try the [simulator](docs/simulator.html) first: the web page and the box's screen and knob side by side, with a simulated generator and inverter. The [board explorer](docs/board_explorer.html) shows the real board's tracks with lessons on how each circuit works.
 
-## Running the firmware tests
+## Running the firmware tests (optional)
 
-The tests run the real firmware on a desktop Python with mocked hardware:
+Not needed to build or use the controller: everything for that is in `hardware/`, `firmware/` and `docs/`. The tests are only for changing the firmware. They run the real firmware on a desktop Python with mocked hardware:
 
 ```
 cd source/tests
