@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gen Auto-Start Simulator (Firmware 1.0.0, PCB Rev A)</title>
+<title>GenAutoStart board explorer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=VT323&display=swap" rel="stylesheet">
@@ -176,9 +176,8 @@ svg.has-sel #g-pour, svg.has-sel #g-text, svg.has-sel #g-silk { opacity: .3; }
 <body>
 <div class="wrap">
   <header>
-    <h1>Gen Auto-Start Simulator</h1>
-    <p>Runs the controller logic (firmware 1.0.0 with generator profiles, PCB Rev A) in your browser with a simulated SP6548 inverter and Predator 5000. Turn the knob to step through the menus, flip the dry contact, and watch the radio start and stop the generator. Speed up the clock to see the exercise run: 10 minutes after power-up, then every 10 h. The Board tab shows the real Rev A tracks with live voltages from the same simulation, with step-by-step Lessons on how each circuit works. The Web page tab is the controller's phone page.</p>
-    <nav class="tabs" aria-label="Views"><a href="#controller" aria-current="page">Controller</a><a href="#web" aria-current="false">Web page</a><a href="#board" aria-current="false">Board &amp; tracks</a></nav>
+    <h1>GenAutoStart board explorer</h1>
+    <p>The real PCB Rev A tracks and parts, with live voltages and step-by-step lessons on how each circuit works. Tap a track or pad to trace its net. To try the controller itself, open the <a href="simulator.html">simulator</a>.</p>
   </header>
 
   <section id="view-controller">
@@ -1658,7 +1657,7 @@ const LESSONS = [
   { name: "10. The radio", steps: [
     ST("CC1101 radio module", ["U7"], ["RF_CSN", "RF_SCK", "RF_MOSI", "RF_MISO", "RF_GDO0", "RF_GDO2", "+3V3"],
       `<p><b>U7</b> (Ebyte E07, a CC1101 chip) is a complete 433 MHz transmitter and receiver. The ESP32 sets it up over <b>SPI</b> (CSN, SCK, MOSI, MISO): frequency, power, modulation.</p><p>To send, the ESP32 feeds the remote's on/off pattern into <b>GDO0</b>: short and long pulses, ~330/990 µs, that spell out the 24-bit EV1527 code (remote ID + button). To learn a fob, it listens on <b>GDO2</b>. The antenna clips onto the module's small IPEX socket.</p>`,
-      { act: [["Send START", () => { W.radioPress("START", 500); }]], measure: "Nothing useful to measure with a meter: the action is at 433 MHz. Send START from the Controller tab and watch GDO0 pulse here." }) ],
+      { act: [["Send START", () => { W.radioPress("START", 500); }]], measure: "Nothing useful to measure with a meter: the action is at 433 MHz. Press Send START above and watch GDO0 pulse here." }) ],
     quiz: [["What carries the remote code into the radio when transmitting?", ["SDA", "GDO0", "IN_AC"], 1, "GDO0 is the radio's transmit-data input."]] },
 ];
 
@@ -1867,7 +1866,7 @@ document.addEventListener("click", e => { const t = e.target.closest("#webBody [
 setInterval(renderWeb, 1000);
 // ---------- tabs (hash routed: #board)
 function route() {
-  const v = location.hash === "#board" ? "board" : location.hash === "#web" ? "web" : "controller";
+  const v = "board";
   for (const n of ["board", "web", "controller"]) document.getElementById("view-" + n).hidden = n !== v;
   document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + v || (v === "controller" && a.getAttribute("href") === "#controller") ? "page" : "false"));
   if (v === "board") { renderChecks(); updList(); }

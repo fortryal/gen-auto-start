@@ -19,3 +19,5 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+source/walkthrough/walkthrough.html
+source/manual/*.pdf

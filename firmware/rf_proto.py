@@ -154,6 +154,10 @@ def describe(code):
 # Button values and timing of the 1527 fob (DieseRC) that the Predator 5000 accepts, read from a learned fob on
 # 2026-12-06: 24-bit EV1527, ON = 0100, OFF = 1000, short 343 us, long 1065 us.
 PREDATOR_NOFOB = {"start": "0100", "stop": "1000", "short": 343, "long": 1065}
+# The WEN DF452iX fob, read from the user's learned WEN fob on 2026-12-14: 24-bit EV1527, ON = 0001, OFF = 0010,
+# short about 335 us, long about 950 us. Not yet tried as a new remote ID on a real WEN.
+WEN_NOFOB = {"start": "0001", "stop": "0010", "short": 335, "long": 950}
+NOFOB = {"pred": PREDATOR_NOFOB, "wen": WEN_NOFOB}
 
 
 def make_codes(rnd, spec=PREDATOR_NOFOB):

@@ -1,4 +1,4 @@
-# main.py - Gen Auto-Start Controller, firmware 1.0.0 for PCB Rev A (ESP32-S3-WROOM-1 + CC1101 module), MicroPython
+# main.py - Gen Auto-Start Controller, firmware 1.1.0 for PCB Rev A (ESP32-S3-WROOM-1 + CC1101 module), MicroPython
 import time
 import json
 import machine
@@ -21,6 +21,7 @@ CFG_FILE = "config.json"
 PROF_FILE = "profiles.json"
 STATS_FILE = "stats.json"
 LOG_FILE = "log.txt"
+HIST_FILE = "history.json"   # the day charts, saved every 15 minutes so a restart doesn't wipe them
 
 
 def load_json(fn, default):
@@ -86,14 +87,22 @@ class App:
         self.out = H.Outputs()
         self.out.all_off()
         self.inp = H.Inputs()
-        self.cfg = G.sanitize_config(load_json(CFG_FILE, {}))
+        raw = load_json(CFG_FILE, {})
+        self.cfg = G.sanitize_config(raw)
         self.stats = load_json(STATS_FILE, {})
         self.events = []
+        hs = load_json(HIST_FILE, {})
+        self.hist = {k: G.History(hs.get(k)) for k in ("hz", "vb", "rq")}   # web charts: AC Hz, battery V, inverter asking
+        self.t_hist = 0
         now = self.clock.now()
         self.prof = G.Profiles(load_json(PROF_FILE, None), self.cfg)
         self.prof.apply(self.cfg)
         self.save_profiles()
-        self.radio = H.Radio(lambda fn, d: self.prof.cur()["rf"], lambda fn, d: self.save_profiles())
+        converted = isinstance(raw, dict) and ("buzzer" in raw or "press_ms" in raw or "pair_sig" in raw)
+        if converted:
+            save_json(CFG_FILE, self.cfg)         # first boot after an upgrade from 1.0.0: keep the converted file
+        self.no_rf = {}                           # codes dict used while there is no generator
+        self.radio = H.Radio(lambda fn, d: self.rf(), lambda fn, d: self.save_profiles())
         saved = rtc_load()
         self.ctl = G.Controller(self.cfg, self.press, log=self.log, stats=self.stats, now=now,
                                 since_run=G.boot_since_run(self.cfg, saved))
@@ -101,7 +110,7 @@ class App:
         self.enc = H.Encoder()
         self.sw = H.Button(H.PIN_ENC_SW)
         self.btn = H.Button(H.PIN_BTN)
-        self.disp = H.Display(self.cfg["oled"], flip=self.cfg.get("oled_flip", 1))
+        self.disp = H.Display(flip=self.cfg.get("oled_flip", 1))
         self.ui = U.UI(self)
         import gas_web
         self.web = gas_web.Web(self)
@@ -111,38 +120,62 @@ class App:
         self.t_input = now
         self.t_stats = now
         self.t_draw = 0
-        self.t_vbat = 0
+        self.t_vbat = -10             # read the battery on the first pass, before the first chart point
         self.pending = None
         self.reboot_at = 0
         self.learn_msg = ""          # last learn result, shown on the web Radio page
         self.last_state = self.ctl.state
         self.beep_until = 0
         self.t_alarm_beep = 0
+        self.setup = None
+        self.sp = G.Presser(lambda n, st: self.radio.press(n, int(self.sp_ms(n))) if st else None)
         try:
             rc = machine.reset_cause()
             why = {getattr(machine, k, -1): w for k, w in (("PWRON_RESET", "power on"), ("HARD_RESET", "reset/crash"),
                    ("WDT_RESET", "watchdog"), ("SOFT_RESET", "soft reboot"), ("DEEPSLEEP_RESET", "deep sleep"))}.get(rc, str(rc))
         except Exception:
             why = "?"
-        self.log("Boot v%s (%s), profile %s, %s" % (G.VERSION, why, self.prof.cur()["name"], self.radio.info()))
+        self.log("Box started: firmware %s (%s), %s" % (G.VERSION, why, self.gen_name()))
+        if self.radio.ok():
+            self.log(self.radio.info(), quiet=True)         # code details: log.txt only
+        else:
+            self.log("Radio module not found (RF: no CC1101)")
+        if converted:
+            self.log("Settings and generators converted from 1.0.0")
         ex = self.ctl.exercise_left(now)
         if ex is not None:
-            self.log("Exercise timer %s: next in %d min" % ("restored" if saved is not None else "after power-up", ex // 60))
+            self.log("Next exercise run in %s" % G.run_len(ex))
         if self.cfg["web_pin"] == G.DEFAULT_PIN:
-            self.log("Web PIN is still the default - web buttons locked")
+            self.log("The PIN is still 1234: change it in Settings")
+
+    # ---------------------------------------------------------------- generator helpers
+    def rf(self):
+        """The radio codes of the generator in use (a spare empty dict when there is no generator)."""
+        p = self.prof.cur()
+        return p["rf"] if p else self.no_rf
+
+    def gen_name(self):
+        p = self.prof.cur()
+        return p["name"] if p else "no generator"
+
+    def gen_make(self):
+        p = self.prof.cur()
+        return p["make"] if p else None
 
     # ---------------------------------------------------------------- radio "presses"
     def press(self, name, state):
         """Called by the controller's Presser for START/STOP presses (state True = pressed)."""
         if state:
-            self.radio.press(name, self.cfg["press_ms"])
+            self.radio.press(name, self.cfg["stop_ms"] if name == "STOP" else self.cfg["start_ms"])
 
     # ---------------------------------------------------------------- persistence
-    def log(self, msg):
+    def log(self, msg, quiet=False):
+        """quiet=True: only to Thonny and log.txt (technical lines), not to the History on the box and web page."""
         now = self.clock.now()
-        self.events.append((now, msg))
-        if len(self.events) > 40:
-            self.events.pop(0)
+        if not quiet:
+            self.events.append((now, msg))
+            if len(self.events) > 40:
+                self.events.pop(0)
         print("[%9.1f] %s" % (now, msg))
         try:
             with open(LOG_FILE, "a") as f:
@@ -158,15 +191,6 @@ class App:
         except Exception:
             pass
 
-    def pair_send(self):
-        """Send the pairing signal for the profile's generator: Predator = hold START 2.5 s,
-        WEN = ON and OFF pressed together (about 1 s)."""
-        if self.cfg.get("pair_sig") == "ON+OFF":
-            ok = self.radio.press("BOTH", 1000)
-            return "Sent ON+OFF" if ok else "No radio code"
-        ok = self.radio.press("START", 2500)
-        return "Sent START" if ok else "No radio code"
-
     def save_profiles(self):
         save_json(PROF_FILE, self.prof.d)
 
@@ -180,44 +204,138 @@ class App:
             return "only when IDLE"
         if i == self.prof.index():
             return None
-        self.log("Switching to %s..." % self.prof.names()[i] if 0 <= i < self.prof.count() else "Switch: bad profile")
         err = self.prof.select(i, self.cfg)
         if err:
             return err
-        self.radio.db = self.prof.cur()["rf"]
+        self.radio.db = self.rf()
         save_json(CFG_FILE, self.cfg)
         self.save_profiles()
-        self.log("Profile: %s (%s)" % (self.prof.cur()["name"], self.radio.info()))
+        self.log("Now using %s" % self.gen_name())
+        self.log(self.radio.info(), quiet=True)
         return None
 
-    def add_profile(self, name, template=0):
+    def add_profile(self, name, make="pred", use=True):
+        """Add a generator of this make (codes empty; teach its remote next). Returns (error, index)."""
         if self.profile_busy():
-            return "only when IDLE"
-        self.log("Adding profile %s..." % name)
-        err = self.prof.add(name, self.cfg, template)
+            return "only when IDLE", -1
+        err = self.prof.add(name, make, self.cfg, use)
         if err:
-            return err
-        self.radio.db = self.prof.cur()["rf"]
+            return err, -1
+        self.radio.db = self.rf()
         save_json(CFG_FILE, self.cfg)
         self.save_profiles()
-        self.log("Profile added: %s" % self.prof.cur()["name"])
-        return None
+        i = self.prof.count() - 1
+        self.log("Generator added: %s (%s)" % (self.prof.names()[i], G.MAKES[self.prof.d["list"][i]["make"]]["label"]))
+        return None, i
 
-    def copy_codes(self, src):
-        """Copy the remote codes of profile src into the profile in use (an independent copy)."""
+    # ---------------------------------------------------------------- guided setup (add / teach / connect)
+    # While a setup runs, the radio works on the setup's own codes dict, so learning and test presses never touch
+    # the generator in use. Only allowed while the controller is idle, so a running generator keeps its STOP code.
+    def setup_begin(self, make, gi=None):
         if self.profile_busy():
             return "only when IDLE"
-        if not (0 <= src < self.prof.count()) or src == self.prof.index():
-            return "pick another profile"
-        rf = self.prof.d["list"][src]["rf"]
-        if not rf.get("active"):
-            return "that profile has no codes"
-        cur = self.prof.cur()["rf"]
-        cur.clear()                                # in place: the radio uses this dict
-        cur.update(json.loads(json.dumps(rf)))
-        self.save_profiles()
-        self.log("Codes copied from %s to %s" % (self.prof.d["list"][src]["name"], self.prof.cur()["name"]))
+        if gi is not None and not (0 <= gi < self.prof.count()):
+            return "no such generator"
+        if make not in G.MAKES:
+            make = "custom"
+        cfg = dict(self.prof.d["list"][gi]["cfg"]) if gi is not None else dict(G.MAKES[make]["cfg"])
+        self.setup = {"make": make, "gi": gi, "rf": {}, "cfg": cfg}
+        self.radio.db = self.setup["rf"]
+        self.learn_msg = ""
+        self.log(("Teaching the remote again: %s" % self.prof.names()[gi]) if gi is not None else ("Adding a generator: %s" % G.MAKES[make]["label"]))
         return None
+
+    def setup_state(self):
+        s = getattr(self, "setup", None)
+        if not s:
+            return None
+        L = s["rf"].get("learned", {})
+        return {"make": s["make"], "gi": s["gi"], "start": len(L.get("START", [])), "stop": len(L.get("STOP", [])),
+                "start_v": self.radio.verdict("START") if L.get("START") else "", "listening": bool(self.pending),
+                "stop_v": self.radio.verdict("STOP") if L.get("STOP") else "", "msg": self.learn_msg,
+                "codes": self.radio.ready(), "mode": s["rf"].get("mode", ""), "cfg": s["cfg"]}
+
+    def setup_learn(self, name):
+        if not getattr(self, "setup", None):
+            return "no setup running"
+        self.pending = ("learn", "START" if name == "START" else "STOP")
+        self.learn_msg = "listening"
+        return None
+
+    def setup_use_codes(self):
+        """After both buttons were heard twice: send exactly what the remote sends (clone)."""
+        return self.radio.use_clone()
+
+    def setup_new_id(self):
+        """No remote: make a new remote ID from the make's known button values. It must then be paired."""
+        return self.radio.make_no_fob(self.setup["make"])
+
+    def setup_presses(self, start, stop):
+        """Other generators: how the remote starts and stops it. 'one', 'two' or 'hold'."""
+        c = self.setup["cfg"]
+        for k, v in (("start", start), ("stop", stop)):
+            c[k + "_press"] = 2 if v == "two" else 1
+            c[k + "_ms"] = 3000 if v == "hold" else 500
+        return None
+
+    def sp_ms(self, name):
+        c = self.setup["cfg"] if self.setup else self.cfg
+        return c["stop_ms"] if name == "STOP" else c["start_ms"]
+
+    def setup_test(self, name):
+        """Press Start or Stop the way this generator needs (count and length from the setup's settings)."""
+        c = self.setup["cfg"]
+        k = "start" if name == "START" else "stop"
+        if not self.radio.ready():
+            return "no codes yet"
+        ms = c[k + "_ms"]
+        self.sp.press(name, c[k + "_press"], ms / 1000, c["gap_ms"] / 1000, self.clock.now())
+        self.log("Test: sent %s" % G.cap(name))
+        return None
+
+    def setup_finish(self, name="", use=True):
+        s = self.setup
+        if s["gi"] is not None:                       # taught again / connected again
+            p = self.prof.d["list"][s["gi"]]
+            p["rf"].clear()
+            p["rf"].update(s["rf"])
+            if s["make"] == "custom":
+                p["cfg"] = {k: s["cfg"][k] for k in G.PROFILE_KEYS}
+                if s["gi"] == self.prof.index():
+                    self.prof.apply(self.cfg)
+            self.log("%s: remote updated" % p["name"])
+        else:
+            err, i = self.add_profile(name, s["make"], use)
+            if err:
+                return err
+            p = self.prof.d["list"][i]
+            p["rf"].update(s["rf"])
+            p["cfg"] = {k: s["cfg"][k] for k in G.PROFILE_KEYS}
+            if i == self.prof.index():
+                self.prof.apply(self.cfg)
+        self.setup = None
+        self.radio.db = self.rf()
+        save_json(CFG_FILE, self.cfg)
+        self.save_profiles()
+        return None
+
+    def setup_cancel(self):
+        if getattr(self, "setup", None):
+            self.setup = None
+            self.sp.abort()
+            self.radio.db = self.rf()
+            self.log("Adding or teaching cancelled")
+
+    def pair_send(self):
+        """Send the pairing signal for the setup's (or in-use) generator: Predator = hold START 2.5 s,
+        WEN = ON and OFF pressed together (about 1 s)."""
+        mk = G.MAKES.get((self.setup or {}).get("make") if getattr(self, "setup", None) else (self.gen_make() or "custom"),
+                         G.MAKES["custom"])
+        if mk["pair"] == "ON+OFF":
+            ok = self.radio.press("BOTH", 1000)
+            return "Sent ON+OFF" if ok else "No radio code"
+        ok = self.radio.press("START", 2500)
+        return "Sent START" if ok else "No radio code"
 
     def rename_profile(self, i, name):
         err = self.prof.rename(i, name)
@@ -230,7 +348,7 @@ class App:
         err = self.prof.delete(i, self.cfg)
         if not err:
             self.save_profiles()
-            self.log("Profile deleted: %s" % name)
+            self.log("Generator deleted: %s" % name)
         return err
 
     def save_config(self):
@@ -247,7 +365,7 @@ class App:
         for k in list(self.stats):
             self.stats[k] = 0
         self.save_stats()
-        self.log("Stats reset")
+        self.log("History cleared")
 
     def factory_reset(self, everything=False):
         """everything=False: all shared settings (incl. Wi-Fi, passwords, PIN) back to factory values; the generator
@@ -257,7 +375,7 @@ class App:
             return "only when IDLE"
         import os
         if everything:
-            for fn in (PROF_FILE, STATS_FILE, LOG_FILE, CFG_FILE):
+            for fn in (PROF_FILE, STATS_FILE, LOG_FILE, CFG_FILE, HIST_FILE):
                 try:
                     os.remove(fn)
                 except OSError:
@@ -267,7 +385,7 @@ class App:
             cfg = G.default_config()
             self.prof.apply(cfg)               # keep the active generator profile's settings
             save_json(CFG_FILE, cfg)
-            self.log("Factory reset: settings")
+            self.log("Settings reset to factory, restarting")
         self.reboot_at = self.clock.now() + 2
         return None
 
@@ -287,7 +405,7 @@ class App:
         if now - getattr(self, "t_ram", -1e9) >= 600:
             self.t_ram = now
             self.log("RAM: internal free %d k (lowest %d k), heap free %d k" % (free // 1024, self.ram_min // 1024,
-                                                                                gc.mem_free() // 1024))
+                                                                                gc.mem_free() // 1024), quiet=True)
 
     def backup(self):
         """Everything needed to rebuild this controller: settings (incl. Wi-Fi passwords and PIN), every generator
@@ -302,19 +420,16 @@ class App:
             return "only when IDLE"
         if not isinstance(data, dict) or data.get("type") != "GenAutoStart backup":
             return "not a GenAutoStart backup file"
-        cfg = G.default_config()
-        if isinstance(data.get("config"), dict):
-            cfg.update(data["config"])
-        cfg = G.sanitize_config(cfg)
-        prof = G.Profiles(data.get("profiles"), cfg)
+        cfg = G.sanitize_config(data.get("config"))   # missing keys get defaults; a 1.0.0 backup is converted
         if not isinstance(data.get("profiles"), dict):
-            return "backup has no generator profiles"
+            return "backup has no generators"
+        prof = G.Profiles(data.get("profiles"), cfg)
         prof.apply(cfg)
         stats = data.get("stats") if isinstance(data.get("stats"), dict) else self.stats
         save_json(PROF_FILE, prof.d)
         save_json(CFG_FILE, cfg)
         save_json(STATS_FILE, stats)
-        self.log("Backup restored (%d profiles), restarting" % prof.count())
+        self.log("Backup restored (%d %s), restarting" % (prof.count(), "generator" if prof.count() == 1 else "generators"))
         self.reboot_at = self.clock.now() + 2
         return None
 
@@ -323,8 +438,9 @@ class App:
         """Is the generator running? AC sense says so (BLIND mode is handled inside the controller)."""
         return self.inp.ac_present()
 
-    def beep(self, now, dur):
-        if self.cfg["buzzer"]:
+    def beep(self, now, dur, key="beep_start"):
+        """key = the sound setting that allows this beep: beep_start (before a start) or beep_alarm."""
+        if self.cfg[key]:
             self.beep_until = max(self.beep_until, now + dur)
 
     def do_pending(self, now, feed):
@@ -334,13 +450,21 @@ class App:
             pulses = self.radio.capture(1500, feed=feed)
             code = self.radio.learn(nm, pulses)
             v = self.radio.verdict(nm)
+            b = G.cap(nm)
             if code is None:
-                self.ui.flash("No code heard", self.clock.now())
+                say = "%s: nothing heard" % b
             elif v == "need 2 presses":
-                self.ui.flash("Got it - again", self.clock.now())
+                say = "%s: heard once, press it again" % b
+            elif v == "fixed":
+                say = "%s: heard twice, ok" % b
+            elif v.startswith("rolling"):
+                say = "%s: changes its code, can't be copied" % b
             else:
-                self.ui.flash("%s: %s" % (nm, v), self.clock.now())
-            self.log("Learn %s: %s (%s)" % (nm, v, "ok" if code else "no code"))
+                say = "%s: unclear, press it again" % b
+            self.ui.flash({"fixed": b + ": ok", "need 2 presses": "Got it - again"}.get(v, "No code heard" if code is None else b + ": " + v)[:16],
+                          self.clock.now())
+            self.log("Remote " + say[0].lower() + say[1:])
+            self.log("Learn %s: %s" % (nm, v), quiet=True)
             if code is None:
                 self.learn_msg = "%s: no code heard - hold the fob closer and try again" % nm
             elif v == "need 2 presses":
@@ -359,6 +483,14 @@ class App:
             self.vbat = self.inp.vbat(c["vbat_cal"])
             self.t_vbat = now
             self.mem_check(now)
+        if now - self.t_hist >= 1:                # one reading a second for the web charts
+            self.t_hist = now
+            self.hist["hz"].add(self.inp.ac_hz)
+            self.hist["rq"].add(1 if self.ctl.request_raw else 0)
+            if self.hist["vb"].add(self.vbat):
+                save_json(HIST_FILE, {k: {"d": h.pts["d"]} for k, h in self.hist.items()})
+        self.sp.tick(now)
+        self.ctl.ready = bool(self.prof.cur()) and not self.setup and self.radio.ready()
         self.ctl.tick(now, req, self.running_raw(now))
         st = self.ctl.state
         if st != self.last_state:
@@ -377,7 +509,7 @@ class App:
             self.t_stats = now
         if self.ctl.alarm and now - self.t_alarm_beep > 15:
             self.t_alarm_beep = now
-            self.beep(now, 1.2)
+            self.beep(now, 1.2, "beep_alarm")
         if now < self.beep_until:
             phase = (self.beep_until - now) if self.ctl.alarm else 0
             self.out.buzz.value(1 if (not self.ctl.alarm or int(phase * 5) % 2 == 0) else 0)
@@ -443,7 +575,7 @@ def run():
                 app.step(feed)
             except Exception as e:
                 app.out.all_off()
-                app.log("ERR %s" % e)
+                app.log("Error: %s" % e)
                 time.sleep_ms(500)
             if wdt is None and time.ticks_diff(time.ticks_ms(), t0) > 20000:
                 wdt = machine.WDT(timeout=8000)

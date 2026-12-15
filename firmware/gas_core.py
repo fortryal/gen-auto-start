@@ -1,39 +1,46 @@
 # gas_core.py - Generator Auto-Start core logic (hardware independent, runs on MicroPython and CPython)
 # Predator 5000 (70143/71367) remote: START = press "2x" button twice slowly, STOP = press OFF once.
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 # ----------------------------------------------------------------------------- settings
-# key: (default, min, max, step, unit/choices, label)
+# key: (default, min, max, step, unit, label)  or  (default, None, None, None, choices, label)
 SETTINGS = [
-    ("mode",        "AUTO", None, None, ("AUTO", "MANUAL", "OFF"), "Mode"),
-    ("dry_active",  "CLOSED", None, None, ("CLOSED", "OPEN"), "Start if"),
-    ("req_on_s",    30,   0, 600, 5,   "s",   "Start delay"),
-    ("req_off_s",   60,   0, 1800, 10, "s",   "Stop delay"),
-    ("min_run_m",   30,   0, 240, 5,   "min", "Min run"),
-    ("max_run_m",   0,    0, 1440, 30, "min", "Max run 0=off"),
+    # running automatically
+    ("mode",        "AUTO", None, None, ("AUTO", "MANUAL"), "Mode"),
+    ("dry_active",  "CLOSED", None, None, ("CLOSED", "OPEN"), "Inverter signal"),
+    ("req_on_s",    10,   0, 600, 5,   "s",   "Start delay"),
+    ("req_off_s",   10,   0, 1800, 5,  "s",   "Stop delay"),
+    ("min_run_m",   5,    0, 240, 5,   "min", "Min run"),
+    ("max_run_m",   0,    0, 2880, 60, "min", "Max run 0=off"),
+    # start and stop checks
+    ("run_conf_s",  10,   1, 60, 1,    "s",   "On confirm"),
+    ("off_conf_s",  10,   1, 60, 1,    "s",   "Off confirm"),
+    ("tries",       3,    1, 6, 1,     "",    "Tries"),
+    ("retry_wait_s", 20,  5, 600, 5,   "s",   "Rest between"),
+    # exercise runs
     ("ex_en",       1,    0, 1, 1,     "bool", "Exercise"),
-    ("ex_int_m",    600,  30, 690, 15, "min", "Exer every"),
+    ("ex_int_m",    540,  60, 690, 30, "min", "Exer every"),
     ("ex_run_m",    5,    1, 30, 1,    "min", "Exer run"),
-    ("ex_boot_m",   10,   0, 120, 5,   "min", "Exer after boot 0=off"),
-    ("detect",      "AC", None, None, ("AC", "BLIND"), "Run detect"),
-    ("run_conf_s",  5,    1, 30, 1,    "s",   "Run confirm"),
-    ("start_wait_s", 45,  10, 180, 5,  "s",   "Start timeout"),
-    ("start_tries", 3,    1, 6, 1,     "",    "Start tries"),
-    ("retry_wait_s", 60,  10, 600, 10, "s",   "Retry wait"),
-    ("stop_wait_s", 45,   10, 180, 5,  "s",   "Stop timeout"),
-    ("press_ms",    500,  100, 3000, 100, "ms", "Press time"),
-    ("gap_ms",      1500, 300, 5000, 100, "ms", "Press gap"),
-    ("start_press", 2,    1, 4, 1,     "",    "Start presses"),
-    ("stop_press",  1,    1, 3, 1,     "",    "Stop presses"),
-    ("pair_sig",    "START", None, None, ("START", "ON+OFF"), "Pair signal"),   # what Pair sends: Predator / WEN
-    ("web_en",      1,    0, 1, 1,     "bool", "Wi-Fi/web"),
-    ("vbat_cal",    1000, 800, 1200, 2, "x1000", "Vbat cal"),
-    ("buzzer",      1,    0, 1, 1,     "bool", "Buzzer"),
+    ("ex_boot_m",   10,   0, 120, 5,   "min", "After boot 0=off"),
+    # this box
+    ("detect",      "AC", None, None, ("AC", "BLIND"), "AC leads"),
+    ("vbat_cal",    1000, 800, 1200, 2, "x1000", "Batt adjust"),
     ("disp_off_m",  10,   0, 120, 5,   "min", "Screen off 0=never"),
     ("enc_rev",     0,    0, 1, 1,     "bool", "Knob reverse"),
-    ("oled",        "SH1106", None, None, ("SH1106", "SSD1306"), "OLED type"),
     ("oled_flip",   1,    0, 1, 1,     "bool", "Screen flip"),   # lid mounts the OLED with its pins toward the bottom
+    ("web_en",      1,    0, 1, 1,     "bool", "Wi-Fi/web"),
+    # sound
+    ("beep_start",  1,    0, 1, 1,     "bool", "Start beep"),
+    ("beep_alarm",  1,    0, 1, 1,     "bool", "Alarm"),
+    # the generator in use (each generator keeps its own copy, see PROFILE_KEYS)
+    ("start_press", 2,    1, 4, 1,     "",    "Start presses"),
+    ("stop_press",  1,    1, 3, 1,     "",    "Stop presses"),
+    ("start_ms",    500,  100, 5000, 100, "ms", "Start hold"),
+    ("stop_ms",     500,  100, 5000, 100, "ms", "Stop hold"),
+    ("gap_ms",      1500, 200, 5000, 100, "ms", "Press gap"),
+    ("start_wait_s", 30,  5, 300, 5,   "s",   "Start wait"),
+    ("stop_wait_s", 30,   5, 600, 5,   "s",   "Stop wait"),
 ]
 # text settings (edited on the web page, not on the OLED)
 DEFAULT_PIN = "1234"
@@ -72,7 +79,24 @@ def default_config():
     return d
 
 
+def migrate_config(cfg):
+    """Turn a 1.0.0 config.json into 1.1.0 keys (a copy; the values the user chose are kept)."""
+    c = dict(cfg) if isinstance(cfg, dict) else {}
+    if "buzzer" in c:
+        c.setdefault("beep_start", c["buzzer"])
+        c.setdefault("beep_alarm", c["buzzer"])
+    if "start_tries" in c:
+        c.setdefault("tries", c["start_tries"])
+    if "press_ms" in c:
+        c.setdefault("start_ms", c["press_ms"])
+        c.setdefault("stop_ms", c["press_ms"])
+    if c.get("mode") == "OFF":
+        c["mode"] = "MANUAL"
+    return c
+
+
 def sanitize_config(cfg):
+    cfg = migrate_config(cfg)
     out = default_config()
     for k, d in TEXT_SETTINGS.items():
         v = cfg.get(k, d)
@@ -90,55 +114,76 @@ def sanitize_config(cfg):
     return out
 
 
-# ----------------------------------------------------------------------------- generator profiles
-# A profile = one generator + one remote: its radio codes plus the settings that depend on the generator.
-# Everything else (inverter request, min/max run, Wi-Fi, display, buzzer) is shared by all profiles.
+# ----------------------------------------------------------------------------- generators
+# A generator = one machine + its remote: its radio codes plus the few settings that depend on the machine.
+# Everything else (inverter request, run times, checks, exercise, Wi-Fi, display, sound) belongs to the box.
 MAX_PROFILES = 4
-PROFILE_KEYS = ("start_press", "stop_press", "pair_sig", "press_ms", "gap_ms", "start_wait_s", "stop_wait_s",
-                "run_conf_s", "start_tries", "retry_wait_s", "detect", "ex_en", "ex_int_m", "ex_run_m")
-# starting points offered when a profile is added; the user can change any of them afterwards
-TEMPLATES = (
-    ("Copy current", None),
-    ("Predator", {"start_press": 2, "stop_press": 1, "pair_sig": "START", "press_ms": 500, "gap_ms": 1500, "ex_int_m": 600,
-                  "start_wait_s": 45}),
-    ("WEN", {"start_press": 1, "stop_press": 1, "pair_sig": "ON+OFF", "press_ms": 500, "gap_ms": 1500,
-             "start_wait_s": 120}),
-)
+PROFILE_KEYS = ("start_press", "stop_press", "start_ms", "stop_ms", "gap_ms", "start_wait_s", "stop_wait_s")
+# makes: starting settings, the pairing signal, and the label shown to the user
+MAKES = {
+    "pred": {"label": "Predator 5000", "short": "Predator", "pair": "START",
+             "cfg": {"start_press": 2, "stop_press": 1, "start_ms": 500, "stop_ms": 500, "gap_ms": 1500,
+                     "start_wait_s": 30, "stop_wait_s": 30}},
+    "wen": {"label": "WEN DF452iX", "short": "WEN", "pair": "ON+OFF",
+            "cfg": {"start_press": 1, "stop_press": 1, "start_ms": 500, "stop_ms": 500, "gap_ms": 1500,
+                    "start_wait_s": 120, "stop_wait_s": 30}},
+    "custom": {"label": "Other generator", "short": "Generator", "pair": None,
+               "cfg": {"start_press": 1, "stop_press": 1, "start_ms": 500, "stop_ms": 500, "gap_ms": 1500,
+                       "start_wait_s": 60, "stop_wait_s": 30}},
+}
 
 
 def _pname(s, fallback):
-    s = "".join(ch for ch in str(s) if 32 <= ord(ch) < 127).strip()[:16]
+    s = "".join(ch for ch in str(s) if 32 <= ord(ch) < 127).strip()[:20]
     return s or fallback
 
 
+def _guess_make(p):
+    """1.0.0 profiles had no make: WEN if its name or pairing signal says so, otherwise Predator."""
+    if p.get("make") in MAKES:
+        return p["make"]
+    c = p.get("cfg") if isinstance(p.get("cfg"), dict) else {}
+    if "wen" in str(p.get("name", "")).lower() or c.get("pair_sig") == "ON+OFF":
+        return "wen"
+    return "pred"
+
+
+def _clean_pcfg(c, make):
+    """A generator's own settings, checked; 1.0.0 press_ms becomes the start and stop press lengths."""
+    c = migrate_config(c)
+    base = dict(MAKES[make]["cfg"])
+    for k in PROFILE_KEYS:
+        if k in c:
+            base[k] = c[k]
+    full = default_config()
+    full.update(base)
+    full = sanitize_config(full)
+    return {k: full[k] for k in PROFILE_KEYS}
+
+
 class Profiles:
-    """Up to MAX_PROFILES generator profiles. data = {"active": i, "list": [{"name", "rf", "cfg"}, ...]}.
-    The live settings stay in cfg (config.json); the active profile's values are copied in when it is selected
-    and copied back whenever settings are saved, so the controller code doesn't need to know about profiles."""
+    """Up to MAX_PROFILES generators. data = {"active": i, "list": [{"name", "make", "rf", "cfg"}, ...]}.
+    The list may be empty (a new or factory-reset box). The live settings stay in cfg (config.json); the generator
+    in use has its PROFILE_KEYS copied in when it is selected and copied back whenever settings are saved."""
 
     def __init__(self, data, cfg):
-        ok = isinstance(data, dict) and isinstance(data.get("list"), list) and data["list"]
-        if not ok:      # no profiles file yet (first boot): start with one profile from the current setup
-            data = {"active": 0, "list": [{"name": "Generator 1", "rf": {}, "cfg": {}}]}
         lst = []
-        for i, p in enumerate(data["list"][:MAX_PROFILES]):
-            if not isinstance(p, dict):
-                continue
-            lst.append({"name": _pname(p.get("name"), "Generator %d" % (i + 1)),
-                        "rf": p.get("rf") if isinstance(p.get("rf"), dict) else {},
-                        "cfg": p.get("cfg") if isinstance(p.get("cfg"), dict) else {}})
-        if not lst:
-            lst = [{"name": "Generator 1", "rf": {}, "cfg": {}}]
-        a = data.get("active", 0)
+        if isinstance(data, dict) and isinstance(data.get("list"), list):
+            for i, p in enumerate(data["list"][:MAX_PROFILES]):
+                if not isinstance(p, dict):
+                    continue
+                mk = _guess_make(p)
+                lst.append({"name": _pname(p.get("name"), "Generator %d" % (i + 1)), "make": mk,
+                            "rf": p.get("rf") if isinstance(p.get("rf"), dict) else {},
+                            "cfg": _clean_pcfg(p.get("cfg") if isinstance(p.get("cfg"), dict) else {}, mk)})
+        a = data.get("active", 0) if isinstance(data, dict) else 0
         self.d = {"active": a if isinstance(a, int) and 0 <= a < len(lst) else 0, "list": lst}
-        if not self.cur()["cfg"]:
-            self.store(cfg)            # migrated profile: take the current settings
 
     def cur(self):
-        return self.d["list"][self.d["active"]]
+        return self.d["list"][self.d["active"]] if self.d["list"] else None
 
     def index(self):
-        return self.d["active"]
+        return self.d["active"] if self.d["list"] else -1
 
     def names(self):
         return [p["name"] for p in self.d["list"]]
@@ -147,11 +192,14 @@ class Profiles:
         return len(self.d["list"])
 
     def store(self, cfg):
-        """Copy the generator settings from cfg into the active profile."""
-        self.cur()["cfg"] = {k: cfg[k] for k in PROFILE_KEYS if k in cfg}
+        """Copy the generator settings from cfg into the generator in use."""
+        if self.cur():
+            self.cur()["cfg"] = {k: cfg[k] for k in PROFILE_KEYS if k in cfg}
 
     def apply(self, cfg):
-        """Copy the active profile's settings into cfg (checked against the allowed ranges)."""
+        """Copy the in-use generator's settings into cfg (checked against the allowed ranges)."""
+        if not self.cur():
+            return
         merged = dict(cfg)
         merged.update(self.cur()["cfg"])
         clean = sanitize_config(merged)
@@ -160,38 +208,45 @@ class Profiles:
 
     def select(self, i, cfg):
         if not (0 <= i < self.count()):
-            return "no such profile"
+            return "no such generator"
         self.store(cfg)
         self.d["active"] = i
         self.apply(cfg)
         return None
 
-    def add(self, name, cfg, template=0):
+    def add(self, name, make, cfg, use=True):
+        """Add a generator with its make's starting settings and no codes. The first one is always used."""
         if self.count() >= MAX_PROFILES:
-            return "limit is %d profiles" % MAX_PROFILES
+            return "limit is %d generators" % MAX_PROFILES
+        if make not in MAKES:
+            make = "custom"
         self.store(cfg)
-        vals = {k: cfg[k] for k in PROFILE_KEYS if k in cfg}
-        t = TEMPLATES[template][1] if 0 <= template < len(TEMPLATES) else None
-        if t:
-            vals.update(t)
-        self.d["list"].append({"name": _pname(name, "Generator %d" % (self.count() + 1)), "rf": {}, "cfg": vals})
-        self.d["active"] = self.count() - 1
-        self.apply(cfg)
+        self.d["list"].append({"name": _pname(name, self.auto_name(make)), "make": make, "rf": {},
+                               "cfg": dict(MAKES[make]["cfg"])})
+        if use or self.count() == 1:
+            self.d["active"] = self.count() - 1
+            self.apply(cfg)
         return None
+
+    def auto_name(self, make):
+        """'Predator 1', 'WEN 2', ... the first name of that make not already taken."""
+        pre = MAKES.get(make, MAKES["custom"])["short"]
+        n = 1
+        while "%s %d" % (pre, n) in self.names():
+            n += 1
+        return "%s %d" % (pre, n)
 
     def rename(self, i, name):
         if not (0 <= i < self.count()):
-            return "no such profile"
+            return "no such generator"
         self.d["list"][i]["name"] = _pname(name, self.d["list"][i]["name"])
         return None
 
     def delete(self, i, cfg):
-        if self.count() <= 1:
-            return "can't delete the only profile"
-        if i == self.d["active"]:
-            return "switch to another profile first"
         if not (0 <= i < self.count()):
-            return "no such profile"
+            return "no such generator"
+        if i == self.d["active"]:
+            return "use another generator first"
         self.store(cfg)
         del self.d["list"][i]
         if i < self.d["active"]:
@@ -220,7 +275,44 @@ def fmt_setting(cfg, key):
         return "%d.%03d" % (v // 1000, v % 1000)
     if unit == "min" and v >= 60 and key in ("ex_int_m", "max_run_m"):
         return "%dh%02d" % (v // 60, v % 60)
+    if unit == "ms":
+        return "%d.%ds" % (v // 1000, (v % 1000) // 100)
     return "%d%s" % (v, unit)
+
+
+# ----------------------------------------------------------------------------- chart history
+class History:
+    """Readings for the web charts. 'm' = the last 60 one-second readings. 'h' = 60 one-minute points and
+    'd' = 96 fifteen-minute points, each [lowest, average, highest], so a short dip still shows."""
+    SPAN = {"h": (60, 60), "d": (900, 96)}       # seconds per point, number of points
+
+    def __init__(self, saved=None):
+        self.m = []
+        self.pts = {"h": [], "d": []}
+        self.acc = {"h": None, "d": None}
+        if isinstance(saved, dict) and isinstance(saved.get("d"), list):
+            self.pts["d"] = [p for p in saved["d"] if isinstance(p, list) and len(p) == 3][-96:]
+
+    def add(self, v):
+        """Call once a second with the new reading."""
+        self.m.append(round(v, 2))
+        if len(self.m) > 60:
+            self.m.pop(0)
+        done = False
+        for r, (sec, n) in self.SPAN.items():
+            a = self.acc[r] or [v, 0.0, v, 0]
+            a[0] = min(a[0], v); a[1] += v; a[2] = max(a[2], v); a[3] += 1
+            self.acc[r] = a
+            if a[3] >= sec:
+                self.pts[r].append([round(a[0], 2), round(a[1] / a[3], 2), round(a[2], 2)])
+                if len(self.pts[r]) > n:
+                    self.pts[r].pop(0)
+                self.acc[r] = None
+                done = done or r == "d"
+        return done             # True when a new day point was added (time to save it)
+
+    def get(self, r):
+        return self.m if r == "m" else self.pts.get(r, [])
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -280,7 +372,22 @@ class Presser:
 
 
 # ----------------------------------------------------------------------------- controller
-# After start_tries failed attempts (default 3) the controller enters FAULT and stops trying.
+# Why a run started, and why a stop was sent, in the words the History shows
+WHY_START = {"DEMAND": "inverter asked for power", "EXERCISE": "exercise run", "MANUAL": "you asked"}
+
+
+def cap(s):
+    """'START' -> 'Start' (MicroPython's str has no title method)."""
+    return s[:1].upper() + s[1:].lower()
+
+
+def run_len(s):
+    """'42 min' or '1 h 05 min' for the History."""
+    m = int(s) // 60
+    return "%d min" % m if m < 60 else "%d h %02d min" % (m // 60, m % 60)
+
+# After `tries` failed starts (default 3), or `tries` stop attempts that leave it running, the controller enters
+# FAULT and stops trying.
 # It never retries on its own; only "Clear fault" (menu or web) or a generator started by hand ends FAULT.
 IDLE, START_PRESS, START_WAIT, RETRY_WAIT, RUNNING, STOP_PRESS, STOP_WAIT, EXT_RUN, FAULT = range(9)
 STATE_NAMES = ("IDLE", "STARTING", "CONFIRMING", "RETRY WAIT", "RUNNING", "STOPPING", "STOP CHECK", "RUN (EXT)", "FAULT")
@@ -311,6 +418,7 @@ class Controller:
         self.request_raw = False
         self.running_raw = False
         self.blind_running = False
+        self.ready = True            # the app clears this when there is no generator or no radio code to send
         self.msg = "Ready"
 
     # --- commands from UI
@@ -343,21 +451,29 @@ class Controller:
         c = self.cfg
         self.reason = reason
         self.attempts += 1
-        self.presser.press("START", c["start_press"], c["press_ms"] / 1000, c["gap_ms"] / 1000, now)
-        self._set(START_PRESS, now, "Start try %d/%d (%s)" % (self.attempts, c["start_tries"], reason.lower()))
+        self.presser.press("START", c["start_press"], c["start_ms"] / 1000, c["gap_ms"] / 1000, now)
+        if self.attempts == 1:
+            msg = "Starting (%s)" % WHY_START.get(reason, reason.lower())
+        else:
+            msg = "Trying to start again (%d of %d)" % (self.attempts, c["tries"])
+        self._set(START_PRESS, now, msg)
 
     def _begin_stop(self, now, why):
         c = self.cfg
         self.stop_attempts += 1
-        self.presser.press("STOP", c["stop_press"], c["press_ms"] / 1000, c["gap_ms"] / 1000, now)
-        self._set(STOP_PRESS, now, "Stop try %d/3 (%s)" % (self.stop_attempts, why))
+        self.presser.press("STOP", c["stop_press"], c["stop_ms"] / 1000, c["gap_ms"] / 1000, now)
+        if self.stop_attempts == 1:
+            msg = "Stopping (%s)" % why
+        else:
+            msg = "Still running, pressing Stop again (%d of %d)" % (self.stop_attempts, c["tries"])
+        self._set(STOP_PRESS, now, msg)
 
     def _fault(self, now, msg, kind):
         self.fault_msg = msg
         self.fault_kind = kind
         self.alarm = True
         self.stats["faults"] += 1
-        self._set(FAULT, now, "FAULT: " + msg)
+        self._set(FAULT, now, "Alarm: " + msg)
 
     def _ended_run(self, now):
         if self.t_run is not None:
@@ -375,7 +491,7 @@ class Controller:
         if c["detect"] == "BLIND":
             running_raw = self.blind_running
         req = self.req_f.update(request_raw, now, c["req_on_s"], c["req_off_s"])
-        run = self.run_f.update(running_raw, now, c["run_conf_s"], 10)
+        run = self.run_f.update(running_raw, now, c["run_conf_s"], c["off_conf_s"])
         if run:
             self.last_running = now
         mode = c["mode"]
@@ -388,35 +504,31 @@ class Controller:
             if st == FAULT:
                 self.attempts = 0
                 self.stop_attempts = 0
-                self._set(IDLE, now, "Fault cleared")
+                self._set(IDLE, now, "Alarm cleared")
                 return
         if cmd == "ack":
             self.alarm = False
         if cmd in ("test_start", "test_stop", "test_aux"):
             if not self.presser.busy():
                 nm = cmd[5:].upper()
-                self.presser.press(nm, 1, c["press_ms"] / 1000, 0.3, now)
-                self.msg = "Test press " + nm
+                self.presser.press(nm, 1, (c["stop_ms"] if nm == "STOP" else c["start_ms"]) / 1000, 0.3, now)
+                self.msg = "Sent %s (test)" % cap(nm)
                 self.log(self.msg)
             return
 
-        if mode == "OFF" and st not in (IDLE, EXT_RUN, FAULT):
-            self.presser.abort()
-            if run:
-                self.t_run = self.t_run or now
-                self._set(EXT_RUN, now, "Mode OFF - not controlling")
-            else:
-                self._set(IDLE, now, "Mode OFF")
-            return
-
+        # MANUAL: only Start and Stop from the user. No automatic starts, no exercise runs, and a run already going
+        # keeps going until Stop (or the max run time).
         want_demand = mode == "AUTO" and req
-        ex_due = (mode in ("AUTO", "MANUAL") and c["ex_en"] and now - self.last_running >= c["ex_int_m"] * 60)
+        ex_due = (mode == "AUTO" and c["ex_en"] and now - self.last_running >= c["ex_int_m"] * 60)
 
         if st == IDLE:
             if run:
                 self.t_run = now
-                self._set(EXT_RUN, now, "Gen running (started outside)")
-            elif mode != "OFF":
+                self._set(EXT_RUN, now, "Running (started by hand)")
+            elif not self.ready:
+                if cmd in ("start", "exercise"):
+                    self.msg = "No generator set up"; self.log(self.msg)
+            else:
                 self.attempts = 0
                 self.stop_attempts = 0
                 if cmd == "start":
@@ -442,24 +554,24 @@ class Controller:
                 if self.reason == "EXERCISE":
                     self.stats["exercises"] += 1
                 self.t_run = now
-                self._set(RUNNING, now, "Running (%s)" % self.reason.lower())
+                self._set(RUNNING, now, "Running (%s)" % WHY_START.get(self.reason, self.reason.lower()))
             elif cmd == "stop":
-                self._begin_stop(now, "manual")
+                self._begin_stop(now, "you asked")
             elif el >= c["start_wait_s"]:
                 self.stats["starts_fail"] += 1
-                if self.attempts < c["start_tries"]:
-                    self._set(RETRY_WAIT, now, "Try %d/%d failed, next in %ds" % (self.attempts, c["start_tries"], c["retry_wait_s"]))
+                if self.attempts < c["tries"]:
+                    self._set(RETRY_WAIT, now, "Didn't start, trying again in %ds" % c["retry_wait_s"])
                 else:
-                    self._fault(now, "Try %d/%d failed. No more tries" % (self.attempts, c["start_tries"]), "start")
+                    self._fault(now, "didn't start after %d %s" % (self.attempts, "try" if self.attempts == 1 else "tries"), "start")
 
         elif st == RETRY_WAIT:
             still = (self.reason == "DEMAND" and want_demand) or self.reason in ("MANUAL", "EXERCISE")
             if run:
                 self.t_run = now
                 self.stats["starts_ok"] += 1
-                self._set(RUNNING, now, "Running (late start)")
+                self._set(RUNNING, now, "Running (it started late)")
             elif cmd == "stop" or not still:
-                self._set(IDLE, now, "Start abandoned")
+                self._set(IDLE, now, "Stopped trying: no longer needed")
             elif el >= c["retry_wait_s"]:
                 self._begin_start(now, self.reason)
 
@@ -471,25 +583,25 @@ class Controller:
                 self.unexpected_times = [t for t in self.unexpected_times if now - t < 3600] + [now]
                 self.blind_running = False
                 if len(self.unexpected_times) >= 3:
-                    self._fault(now, "Gen stopped by itself 3x in 1h", "unexpected")
+                    self._fault(now, "stopped by itself 3 times in an hour", "unexpected")
                 elif want_demand:
                     self.attempts = 0
-                    self.log("Gen stopped unexpectedly - restarting")
+                    self.log("Stopped by itself, starting it again")
                     self._begin_start(now, "DEMAND")
                 else:
-                    self._set(IDLE, now, "Gen stopped unexpectedly")
+                    self._set(IDLE, now, "Stopped by itself")
                 return
             if self.reason == "EXERCISE" and want_demand:
                 self.reason = "DEMAND"
-                self.msg = "Exercise -> demand run"; self.log(self.msg)
+                self.msg = "Inverter asked for power: keeps running"; self.log(self.msg)
             if cmd == "stop":
-                self.stop_attempts = 0; self._begin_stop(now, "manual")
+                self.stop_attempts = 0; self._begin_stop(now, "you asked")
             elif c["max_run_m"] and rt >= c["max_run_m"] * 60:
-                self.stop_attempts = 0; self._begin_stop(now, "max run time")
-            elif self.reason == "DEMAND" and not want_demand and rt >= c["min_run_m"] * 60:
-                self.stop_attempts = 0; self._begin_stop(now, "battery charged" if mode == "AUTO" else "mode " + mode)
-            elif self.reason == "EXERCISE" and rt >= c["ex_run_m"] * 60:
-                self.stop_attempts = 0; self._begin_stop(now, "exercise done")
+                self.stop_attempts = 0; self._begin_stop(now, "longest run reached")
+            elif mode == "AUTO" and self.reason == "DEMAND" and not want_demand and rt >= c["min_run_m"] * 60:
+                self.stop_attempts = 0; self._begin_stop(now, "inverter is done")
+            elif mode == "AUTO" and self.reason == "EXERCISE" and rt >= c["ex_run_m"] * 60:
+                self.stop_attempts = 0; self._begin_stop(now, "exercise run done")
 
         elif st == STOP_PRESS:
             if not self.presser.busy():
@@ -500,28 +612,28 @@ class Controller:
         elif st == STOP_WAIT:
             if not run:
                 self._ended_run(now)
-                self._set(IDLE, now, "Stopped. Ran %dm" % (self.stats["last_run_s"] // 60))
+                self._set(IDLE, now, "Stopped after " + run_len(self.stats["last_run_s"]))
             elif el >= c["stop_wait_s"]:
-                if self.stop_attempts < 3:
-                    self._begin_stop(now, "gen still on")
+                if self.stop_attempts < c["tries"]:
+                    self._begin_stop(now, "still running")
                 else:
-                    self._fault(now, "Stop 3/3 failed. Gen still on", "stop")
+                    self._fault(now, "didn't stop after %d %s" % (self.stop_attempts, "try" if self.stop_attempts == 1 else "tries"), "stop")
 
         elif st == EXT_RUN:
             if not run:
                 self._ended_run(now)
-                self._set(IDLE, now, "Gen stopped")
+                self._set(IDLE, now, "Stopped (it was started by hand)")
             elif cmd == "stop":
-                self.stop_attempts = 0; self._begin_stop(now, "manual")
+                self.stop_attempts = 0; self._begin_stop(now, "you asked")
             elif want_demand:
                 self.reason = "DEMAND"
-                self._set(RUNNING, now, "Taking over running gen (demand)")
+                self._set(RUNNING, now, "Inverter asked for power: the box will stop it when done")
 
         elif st == FAULT:
             if self.fault_kind != "stop" and run:
                 self.alarm = False
                 self.t_run = now
-                self._set(EXT_RUN, now, "Gen running - fault cleared")
+                self._set(EXT_RUN, now, "Running now, alarm cleared")
             elif self.fault_kind == "stop" and not run:
                 self._ended_run(now)
-                self._set(IDLE, now, "Gen now stopped - fault cleared")
+                self._set(IDLE, now, "Stopped now, alarm cleared")

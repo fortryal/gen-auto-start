@@ -20,24 +20,13 @@ for _ in range(2):
     edge(0, 50); edge(1, 80)
 E.t_ms[0] += 100
 assert b.poll() == "click" and b.poll() == "click" and b.poll() is None
-# long hold -> long, no click
+# a firm 0.9 s press is still a click (back needs a full 1 s hold)
 edge(0, 50); E.t_ms[0] += 900
+assert b.poll() is None; edge(1, 10); E.t_ms[0] += 100
+assert b.poll() == "click"
+# long hold (1.1 s) -> long, no click
+edge(0, 50); E.t_ms[0] += 1100
 assert b.poll() == "long"; edge(1, 10); E.t_ms[0] += 100
 assert b.poll() is None
-# confirm: Start needs Yes; an extra press lands on No
-import gas_ui
-class Ctl:
-    alarm = False
-    def __init__(s): s.cmds = []
-    def cmd(s, c): s.cmds.append(c)
-class A: pass
-a = A(); a.ctl = Ctl()
-u = gas_ui.UI(a)
-u.event("click", 0); assert u.level == "menu" and u.sel == 0
-u.event("click", 0); assert u.level == "confirm" and a.ctl.cmds == []
-u.event("click", 0); assert u.level == "menu" and a.ctl.cmds == []     # No -> back to menu
-u.event("click", 0); u.event("cw", 0); u.event("click", 0)
-assert a.ctl.cmds == ["start"] and u.level == "home"
-u.event("click", 0); u.event("cw", 0); u.event("click", 0); u.event("back", 0)
-assert u.level == "home" and a.ctl.cmds == ["start"]
+# (the panel menus, including Start needing Yes, are tested in test_panel.py)
 print("ALL PASS")

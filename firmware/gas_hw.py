@@ -212,11 +212,13 @@ class Radio:
         self.save("codes", self.db)
         return "new remote ID made - pair it"
 
-    def make_no_fob(self):
-        """New remote ID with the Predator's known button values: no fob needed, pair it once."""
+    def make_no_fob(self, make="pred"):
+        """New remote ID with the make's known button values (Predator or WEN): no fob needed, pair it once."""
         import os
+        if make not in P.NOFOB:
+            return "no known codes for this make"
         rnd = lambda n: int.from_bytes(os.urandom((n + 7) // 8), "big") & ((1 << n) - 1)
-        s, t = P.make_codes(rnd)
+        s, t = P.make_codes(rnd, P.NOFOB[make])
         self.db.clear()
         self.db["learned"] = {"START": [s, dict(s)], "STOP": [t, dict(t)]}
         self.db["active"] = {"START": s, "STOP": t}
@@ -271,7 +273,7 @@ class Button:
     "click" on release, or "long" once when held for long_s seconds."""
     DEB = 30
 
-    def __init__(self, pin, long_s=0.8):
+    def __init__(self, pin, long_s=1.0):
         self.p = Pin(pin, Pin.IN, Pin.PULL_UP)
         self.long_ms = int(long_s * 1000)
         self.down = False
@@ -316,7 +318,7 @@ class Button:
 class Display(framebuf.FrameBuffer):
     W, H = 128, 64
 
-    def __init__(self, kind="SH1106", addr=0x3C, flip=True):
+    def __init__(self, addr=0x3C, flip=True):        # 1.3" SH1106 module only (1.1.0)
         self.buf = bytearray(self.W * self.H // 8)
         super().__init__(self.buf, self.W, self.H, framebuf.MONO_VLSB)
         self.i2c = None
@@ -324,9 +326,8 @@ class Display(framebuf.FrameBuffer):
         self.sent = [None] * 8
         self.t_fail = time.ticks_ms()
         self.addr = addr
-        self.kind = kind
         self.flip = bool(flip)
-        self.col_off = 2 if kind == "SH1106" else 0
+        self.col_off = 2                 # SH1106: 132-column RAM, the 128 visible columns start at 2
         self.ok = False
         self.on = True
         try:
@@ -371,10 +372,7 @@ class Display(framebuf.FrameBuffer):
                 self.addr = a
                 break
         self.cmd(0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40)
-        if self.kind == "SH1106":
-            self.cmd(0xAD, 0x8B)
-        else:
-            self.cmd(0x8D, 0x14, 0x20, 0x02)
+        self.cmd(0xAD, 0x8B)             # SH1106 charge pump on
         self.cmd(*self._orient())
         self.cmd(0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0xAF if getattr(self, "on", True) else 0xAE)
 

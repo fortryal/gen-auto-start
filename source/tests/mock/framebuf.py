@@ -1,6 +1,7 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 MONO_VLSB = 0
+MONO_HLSB = 3
 _F = ImageFont.load_default()
 class FrameBuffer:
     def __init__(self, buf, w, h, fmt):
@@ -9,11 +10,14 @@ class FrameBuffer:
     def fill_rect(self, x, y, w, h, c): self.img[max(y,0):y+h, max(x,0):x+w] = c
     def rect(self, x, y, w, h, c):
         self.img[y, x:x+w] = c; self.img[y+h-1, x:x+w] = c; self.img[y:y+h, x] = c; self.img[y:y+h, x+w-1] = c
-    def pixel(self, x, y, c=None): self.img[y, x] = c
+    def pixel(self, x, y, c=None):
+        if c is None:
+            return int(self.img[y, x]) if 0 <= x < self.w and 0 <= y < self.h else 0
+        self.img[y, x] = c
     def text(self, s, x, y, c=1):
         im = Image.new('1', (8 * len(s) + 8, 10), 0); d = ImageDraw.Draw(im)
         for i, ch in enumerate(s): d.text((i * 8, -1), ch, fill=1, font=_F)
-        a = np.array(im, dtype=bool)[:8, :8 * len(s)]
+        a = (np.frombuffer(im.convert('L').tobytes(), dtype=np.uint8).reshape(im.size[1], im.size[0]) > 0)[:8, :8 * len(s)]
         H, W = a.shape; W = min(W, self.w - x); H = min(H, self.h - y)
         if W <= 0 or H <= 0: return
         reg = self.img[y:y+H, x:x+W]; reg[a[:H, :W]] = c

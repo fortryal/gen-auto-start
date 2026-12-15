@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GenAutoStart – User Manual</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<header class="cover">
+<h1>GenAutoStart – User Manual</h1>
+<p class="for">For PCB Rev A · Enclosure Rev A · Firmware 1.1.0</p>
+<nav class="toc">
+<ol>
+<li><a href="#what">What it is</a></li>
+<li><a href="#conn">Connections</a></li>
+<li><a href="#how">How it works</a></li>
+<li><a href="#first">First-time setup</a></li>
+<li><a href="#add">Adding a generator</a></li>
+<li><a href="#web">The web page</a></li>
+<li><a href="#panel">The front panel</a></li>
+<li><a href="#backup">Backup, restore and reset</a></li>
+<li><a href="#trouble">Troubleshooting</a></li>
+</ol>
+<p class="app"><a href="#appendix">Appendix</a>: A. Settings · B. Generator timing · C. Specifications · D. Spare parts · E. Credits</p>
+</nav>
+</header>
+
+<section id="what">
+<h2>1. What it is</h2>
+<p>GenAutoStart starts and stops a remote-start generator automatically whenever the SunGold SP6548 inverter asks for it. It listens to the inverter's dry contact, sends the same 433 MHz radio signal as the generator's own remote, and checks that the generator is really running by sensing its AC output.</p>
+<p>It works with the <b>Predator 5000</b>, the <b>WEN DF452iX</b>, and other generators with a simple fixed-code remote. It can hold up to four generators and uses one at a time.</p>
+<p>It also runs the generator on a schedule (an <i>exercise run</i>) so the engine and its remote receiver stay ready, tries again when a start or stop doesn't work, sounds an alarm when it needs help, and can be watched and controlled from a phone over Wi-Fi.</p>
+<h3>At a glance</h3>
+<ul>
+<li><b>Front panel:</b> 1.3" screen, knob (turn and press), BACK button, and three lights: PWR (green), RUN (green), FAULT (red).</li>
+<li><b>Phone web page:</b> works on the box's own Wi-Fi or your home Wi-Fi, with no internet needed.</li>
+<li><b>Power:</b> 12–60 V DC from the battery bank (normally the 48 V bus), about 1 W.</li>
+<li><b>No wires to the generator:</b> starting and stopping is done by radio.</li>
+</ul>
+<figure><img src="../../docs/images/controller_closed.png" style="width:72%"><figcaption>The finished controller: screen, knob and BACK button on the lid; glands, USB door and antenna at the bottom.</figcaption></figure>
+</section>
+
+<section id="conn">
+<h2>2. Connections</h2>
+<p>Three cables connect the controller to the system, each through its own gland in the bottom of the box. Nothing connects to the generator itself.</p>
+<figure><img src="../../docs/images/wiring_system.png"><figcaption>System wiring. Thick lines are the existing power wiring; the numbered thin lines are the three cables you add.</figcaption></figure>
+<figure><img src="../../docs/images/wiring_terminals.png"><figcaption>Inside the box: each cable enters through the gland below its terminal.</figcaption></figure>
+<table>
+<tr><th>Terminal</th><th>Connect to</th><th>Fuse</th><th>Cable</th></tr>
+<tr><td>J1 BAT+ / BAT−</td><td>48 V battery bus (12–60 V DC)</td><td>2 A ceramic time-delay, DC rated (Littelfuse 0477002.MXP), at the battery end</td><td>2-core 18–22 AWG</td></tr>
+<tr><td>J14 AC L / AC N</td><td>Generator L1 and N where they land on the SP6548 AC input</td><td>2 A ceramic time-delay (Littelfuse 0477002.MXP), in L1 at the tap point</td><td>2-core 18 AWG, 300 V rated</td></tr>
+<tr><td>J2 INV DRY</td><td>SP6548 dry contact, NO and C (not NC), either way round</td><td>none</td><td>22–24 AWG twisted pair</td></tr>
+<tr><td>Antenna</td><td>433 MHz antenna on the SMA connector between the BATT and DRY glands, pointing down</td><td>—</td><td>built in</td></tr>
+</table>
+<p>The AC sense leads are optional. Without them the box can't tell whether the generator really started; set <i>AC sense leads</i> to <i>Not connected</i> in Settings (see section 3).</p>
+<div class="warn">
+<b>Safety</b>
+<ul>
+<li>J14 carries mains voltage. Turn off the generator and isolate the inverter's AC input before wiring it, and keep the lid closed when it is live.</li>
+<li>Mount the box with the glands pointing down, and tie the AC cable so it can't move toward the low-voltage side.</li>
+<li>The generator can start at any time without warning. Keep this in mind when working on it, and switch it off at the generator first.</li>
+<li>The USB-C port (behind the small door on the left side) is only for programming and diagnostics. If USB and the battery are connected at the same time, use a laptop running on its own battery.</li>
+</ul>
+</div>
+</section>
+
+<section id="how">
+<h2>3. How it works</h2>
+<h3>When should it run?</h3>
+<p>This choice is at the top of the web page's Home screen, and under Menu → Mode on the box.</p>
+<table>
+<tr><th></th><th>Inverter asks for power</th><th>Your Start and Stop</th><th>Exercise runs</th></tr>
+<tr><td><b>Automatically</b> (normal)</td><td>followed</td><td>yes</td><td>yes, if turned on</td></tr>
+<tr><td><b>Manually</b></td><td>ignored</td><td>yes</td><td>no</td></tr>
+</table>
+<p>In Manually, the generator only starts and stops when you say so. A run you started keeps going until you press Stop (or the <i>never run longer than</i> limit, if you set one). Switching to Manually while it is running doesn't stop it.</p>
+
+<h3>A normal start and stop (Automatically)</h3>
+<ol>
+<li><b>Request.</b> The SP6548 closes its dry contact. The box waits the start delay (10 s) to make sure the request is real. Home shows <i>Inverter is asking for power. Starting in …</i></li>
+<li><b>Start.</b> It beeps, then sends Start by radio the way your generator needs it (the Predator gets two presses). The RUN light blinks.</li>
+<li><b>Confirm.</b> Once it has seen the generator's power for 10 s, it counts it as running and the RUN light stays on.</li>
+<li><b>Run.</b> The generator runs at least the minimum time (5 min), however soon the request ends.</li>
+<li><b>Stop.</b> After the inverter opens its contact, the box waits the stop delay (10 s), sends Stop, and checks that the power has been gone for 10 s.</li>
+</ol>
+
+<h3>When things go wrong</h3>
+<ul>
+<li><b>Didn't start:</b> it rests 20 s and tries again, up to 3 tries. Then it raises the alarm: red light, a beep every 15 s, and no more tries until you clear it.</li>
+<li><b>Didn't stop:</b> it sends Stop again, up to the same number of tries, then raises the alarm.</li>
+<li><b>Generator stopped by itself:</b> while following the inverter, the box starts it again. Three such stops within an hour raise the alarm.</li>
+<li><b>Generator started by hand:</b> the box shows it as running and leaves it alone.</li>
+</ul>
+<p>Clear the alarm from the web page (Home) or the box (Menu → Clear alarm) once you have fixed the cause. On the box, BACK on the Status screen silences the beeping without clearing the alarm.</p>
+
+<h3>Exercise runs</h3>
+<p>If the generator hasn't run for 9 hours, the box starts it for 5 minutes. This keeps the engine in shape and keeps the generator's remote receiver awake: the Predator manual says its remote shuts down if the generator isn't started within 12 hours, so keep the interval below that. After the box is powered up, the first exercise run comes 10 minutes later. Exercise runs only happen in Automatically. You can start one any time with <i>Run now</i> on Home or Menu → Exercise now.</p>
+
+<h3>How it knows the generator is running</h3>
+<p>Normally it senses the generator's AC through J14 (<i>AC sense leads: Connected</i>). If the leads aren't wired, set <i>AC sense leads</i> to <i>Not connected</i>: the box then assumes each start worked and each stop worked, can't retry, and Home says the start isn't confirmed.</p>
+
+<h3>Lights</h3>
+<table>
+<tr><th>Light</th><th>Meaning</th></tr>
+<tr><td>PWR (green)</td><td>Controller has power</td></tr>
+<tr><td>RUN (green)</td><td>On: generator running. Blinking: starting or stopping</td></tr>
+<tr><td>FAULT (red)</td><td>Blinking: alarm. On steady: alarm silenced, not yet cleared</td></tr>
+</table>
+</section>
+
+<section id="first">
+<h2>4. First-time setup</h2>
+<ol>
+<li><b>Power up.</b> Fit the battery fuse. The PWR light comes on and the screen shows the Status page.</li>
+<li><b>Join the box's Wi-Fi.</b> On your phone, connect to the network <code>GenAutoStart</code> (factory password <code>generator</code>) and open <code>http://192.168.4.1</code>.</li>
+<li><b>Secure it.</b> Home shows a red note while the PIN or the box's Wi-Fi password is still the factory one. Tap <i>Change it in Settings</i>, and set a new box Wi-Fi password (at least 8 characters) and a new PIN (4 to 8 digits). Each is typed twice; tick <i>Show what I typed</i> to check it. The box restarts after a Wi-Fi password change, so join its network again with the new password.</li>
+<li><b>Home Wi-Fi (optional).</b> Settings → <i>Home Wi-Fi</i>: pick your network and enter its password (typed twice). After a restart the box joins it; its address is on the box's About screen. If it can't connect, it makes its own GenAutoStart network again so you can always reach it.</li>
+<li><b>Add your generator.</b> The web page's guided setup copies your remote and tests it (section 5).</li>
+<li><b>Check the settings that matter most</b> for your system: <i>Inverter signal</i> (contact closed means start, for NO and C), the start and stop delays and the minimum run. See Appendix A.</li>
+<li><b>Test it</b> by making the inverter ask for the generator, and watch Home go through <i>Starting in …</i>, <i>Starting</i> and <i>Running</i>. Then make a backup (section 8).</li>
+</ol>
+<figure class="row">
+<img src="../../docs/images/web_blank.png"><img src="../../docs/images/web_home_waiting.png">
+<figcaption>Left: a new box, with the default-password warnings and no generator yet. Right: the inverter has asked for power and the start delay is counting down.</figcaption>
+</figure>
+</section>
+
+<section id="add">
+<h2>5. Adding a generator</h2>
+<p>The box can only start a generator it has been taught. The easiest way is to let it <b>copy your generator's own remote</b>: the generator already knows that remote, so nothing needs pairing, and your handheld remote keeps working. This is the recommended way, and the only sensible one for the Predator 5000, which keeps just one paired remote.</p>
+<p>The generator must be idle to add one. Keep the remote about a foot from the box.</p>
+<h3>On the web page</h3>
+<ol>
+<li><b>Generators → Add a generator</b> (or <i>Add a generator</i> on Home).</li>
+<li><b>What generator is it?</b> Pick Predator 5000, WEN DF452iX or <i>Something else</i>. The make fills in its timing for you (Appendix B).</li>
+<li><b>Teach me your remote.</b> Tap <i>Start button</i>, then press your remote's Start (or ON) button. Do it again: each button is heard twice to make sure. Then the same for <i>Stop button</i>. Each shows <i>Got it</i> when it's done. Tap <i>Next</i>.</li>
+<li><b>How do you start it?</b> (Something else only.) Choose one press, two presses, or press and hold, for Start and then for Stop.</li>
+<li><b>Let's test it.</b> Tap <i>Start</i>; the box presses Start the way your generator needs. Answer <i>Did it start?</i>, then test Stop the same way.</li>
+<li><b>Name it</b> and save. It becomes the generator in use.</li>
+</ol>
+<figure class="row3">
+<img src="../../docs/images/web_add_make.png"><img src="../../docs/images/web_add_teach.png"><img src="../../docs/images/web_add_test.png">
+<figcaption>Guided setup: pick the make, teach both buttons, then test it.</figcaption>
+</figure>
+<p>If a test press does nothing, check the generator's switch is set for remote starting, the antenna is fitted, and try teaching again closer to the box.</p>
+
+<h3>No remote? A new remote ID</h3>
+<p>If you don't have the generator's remote, the setup offers <i>No remote? Make a new remote ID</i>. The box makes up its own remote, which you then pair to the generator by putting the generator in pairing mode and tapping <i>Pair</i> (Predator: Start held 2.5 s; WEN: ON and OFF together).</p>
+<div class="warn"><b>Careful:</b> pairing a new remote can make the generator forget your handheld remote. The Predator 5000 keeps only one. Download a backup first, and afterwards check whether your handheld remote still works.</div>
+
+<h3>On the box</h3>
+<p>Menu → Generators → Add generator runs the same steps with the knob: pick the make, press each remote button twice when asked, test Start and Stop, and it's added with a name you can change later on the web page.</p>
+<figure><img src="../../docs/images/panel_add.png" style="width:86%"><figcaption>Adding a generator on the box. The last picture is the code to dial for a reset or a delete (section 8).</figcaption></figure>
+
+<h3>More than one generator</h3>
+<p>Up to four generators can be stored; one is in use at a time. Tap a generator on the Generators page (or Menu → Generators on the box) to <i>Use this one</i>, send Start or Stop to check it, teach its remote again, rename it, change its timing, or delete it. Switching and deleting only work while the generator is idle, and the one in use can't be deleted: use another generator first.</p>
+<figure class="row"><img src="../../docs/images/web_generators.png"><img src="../../docs/images/web_generator.png"><figcaption>The Generators page and one generator's page.</figcaption></figure>
+</section>
+
+<section id="web">
+<h2>6. The web page</h2>
+<p>Open the box's address in any phone or computer browser: <code>http://192.168.4.1</code> on its own GenAutoStart Wi-Fi, or the IP on the box's About screen when it is on your home Wi-Fi. It needs no internet.</p>
+<h3>Logging in</h3>
+<ul>
+<li>Anyone who can reach the page can see what the generator is doing. Changing anything needs the <b>PIN</b>: tap <i>Unlock</i> (or any button) and enter it once. That browser stays logged in until you tap <i>Lock</i> or the PIN or box Wi-Fi password changes.</li>
+<li>On the box's own Wi-Fi no PIN is needed once its password has been changed from <code>generator</code>: the Wi-Fi password is the protection.</li>
+<li>Passwords and the PIN are never shown on the page.</li>
+</ul>
+<h3>The four pages</h3>
+<table>
+<tr><th>Page</th><th>What's there</th></tr>
+<tr><td>Home</td><td>What the generator is doing, in words. Start and Stop. <i>When should it run?</i> (Automatically or Manually). Charts of generator power (AC Hz), battery voltage and the inverter's request, over the last minute, hour or day. The next exercise run with <i>Run now</i>, and the generator in use. Any alarm, with <i>Clear alarm</i>.</td></tr>
+<tr><td>Generators</td><td>Your generators, <i>Add a generator</i>, and each generator's own page (section 5)</td></tr>
+<tr><td>Settings</td><td>Every setting, written as plain sentences in groups: running automatically, start and stop checks, exercise runs, this box (inverter signal, Wi-Fi, PIN, name, AC sense leads, battery reading, screen, knob), sound, then backup, restore and reset</td></tr>
+<tr><td>History</td><td>Good and failed starts, hours run and exercise runs, then the list of what happened, newest first</td></tr>
+</table>
+<p>Settings save as soon as you leave a box or flip a switch; a note at the bottom confirms each one. Changing the Wi-Fi, the box's password or its name restarts the box.</p>
+<figure class="row3"><img src="../../docs/images/web_home_running.png" class="tall"><img src="../../docs/images/web_settings_top.png" class="tall"><img src="../../docs/images/web_history.png" class="tall"><figcaption>Home while running on an inverter request, the top of Settings, and History.</figcaption></figure>
+</section>
+
+<section id="panel">
+<h2>7. The front panel</h2>
+<table>
+<tr><th>Control</th><th>Does</th></tr>
+<tr><td>Turn the knob (home screen)</td><td>Flip between the Status, History and About pages</td></tr>
+<tr><td>Press the knob</td><td>Open the menu, or choose the highlighted item</td></tr>
+<tr><td>Turn the knob (menu)</td><td>Move up and down the list, or change a value</td></tr>
+<tr><td>BACK, or hold the knob 1 s</td><td>Go back one level. On the Status page BACK silences the alarm</td></tr>
+</table>
+<p>The screen turns off after 10 minutes without use; the first press only wakes it.</p>
+<h3>Home pages</h3>
+<ul>
+<li><b>Status:</b> the mode on the title bar, what the generator is doing in large letters (OFF, STARTING, RUNNING, STOPPING or ALARM), then the generator in use, AC frequency and battery voltage, whether the inverter is asking, and what happens next.</li>
+<li><b>History:</b> start counts and hours, then the latest events.</li>
+<li><b>About:</b> the box's name, firmware version, board revision and IP address.</li>
+</ul>
+<figure><img src="../../docs/images/panel_home.png" style="width:86%"><figcaption>Home pages. Pictures from the test bench: the real screen's letters are finer.</figcaption></figure>
+<h3>The menu</h3>
+<p><b>Start generator</b> or <b>Stop generator</b> (whichever fits) · <b>Clear alarm</b> (only during an alarm) · <b>Exercise now</b> · <b>Mode</b> (Auto or Manual) · <b>Generators</b> · <b>Settings</b> · <b>History</b> · <b>Reset…</b> · <b>About</b>.</p>
+<p>Start, Stop and Exercise ask No / Yes first, with the cursor on No: turn one click to Yes and press. In Settings, choose a group, then a setting; turn to change it and press to save. Each generator's timing is under Menu → Generators → the generator → Timing.</p>
+<figure><img src="../../docs/images/panel_menu.png" style="width:86%"><figcaption>The menu, the Yes/No check, a generator, its timing, and a settings group.</figcaption></figure>
+</section>
+
+<section id="backup">
+<h2>8. Backup, restore and reset</h2>
+<p>These are at the bottom of the web Settings page (logged in).</p>
+<ul>
+<li><b>Backup</b> saves one <code>.json</code> file to your phone or computer: your generators with their remote codes and timing, every setting, the Wi-Fi passwords and PIN, and the start counts. Keep it private. Make one after any change you'd hate to redo.</li>
+<li><b>Restore</b>: choose a backup file. It replaces everything on the box with what's in the file and restarts. It also takes a backup from firmware 1.0.0. Only while the generator is idle; any other file is refused.</li>
+</ul>
+<p>A backup also moves your whole setup to a replacement board: restore it there and nothing needs teaching or pairing again.</p>
+<h3>Reset</h3>
+<table>
+<tr><th>Choice</th><th>What it does</th></tr>
+<tr><td>Clear history</td><td>Clears the start counts, hours and event list. Nothing else changes</td></tr>
+<tr><td>Reset settings</td><td>Every setting back to factory, including home Wi-Fi (cleared), the box's Wi-Fi password (back to <code>generator</code>) and the PIN (back to <code>1234</code>). Your generators, their codes and timing, and the history are kept. The box restarts</td></tr>
+<tr><td>Factory reset</td><td>Back to how it shipped: no generators or remote codes, factory settings, history cleared. The box restarts</td></tr>
+</table>
+<p>On the web page each reset asks you to type <code>RESET</code>. On the box (Menu → Reset…) the screen shows a random 3-digit code that you dial in one digit at a time (turn for the digit, press for the next); a wrong code or BACK cancels. Resets work only while the generator is idle.</p>
+<p><b>Forgot the PIN or the box's Wi-Fi password?</b> Use Reset settings on the box: it needs no PIN, and your generators are kept.</p>
+</section>
+
+<section id="trouble">
+<h2>9. Troubleshooting</h2>
+<table>
+<tr><th>Symptom</th><th>Check</th></tr>
+<tr><td>No lights, blank screen</td><td>Battery fuse, J1 polarity (BAT+ on the left), 12–60 V at J1</td></tr>
+<tr><td>Screen dark, PWR on</td><td>The screen timed out: press the knob once. Still dark: check the screen's plug at J8</td></tr>
+<tr><td>Generator power shows none while it runs</td><td>No AC is reaching J14: check the AC fuse, its holder and the J14 screws. About 120 V should be across J14. No leads wired? Set <i>AC sense leads</i> to <i>Not connected</i></td></tr>
+<tr><td>Generator doesn't start</td><td>The generator's switch is set for remote starting; Generators shows it as connected; try <i>Send Start</i> on its page; the antenna is fitted and points down; teach the remote again</td></tr>
+<tr><td>Starts, then alarm</td><td>The power isn't being seen in time: see the line above, or give the generator longer in its timing (<i>start wait</i>)</td></tr>
+<tr><td>Doesn't start when the inverter asks</td><td>Home says <i>Automatically</i>; Home's Inverter chart shows it asking; <i>Inverter signal</i> matches the contact (closed means start for NO and C)</td></tr>
+<tr><td>Alarm: red light, beeping</td><td>Read Home or History for what happened. Fix the cause, then <i>Clear alarm</i></td></tr>
+<tr><td>Web page won't open</td><td>Joined the right Wi-Fi? On home Wi-Fi, use the IP on the box's About screen</td></tr>
+<tr><td>Wrong generator responds</td><td>Check which generator is in use (Home, or Menu → Generators). Each one sends only its own codes</td></tr>
+</table>
+</section>
+
+<section id="appendix">
+<h2>Appendix</h2>
+<h3>A. Settings</h3>
+<p>All of these are on the web Settings page, and all but the Wi-Fi, PIN and name also on the box (Menu → Settings, in the same groups). Shared by every generator.</p>
+<table class="small">
+<tr><th>Setting</th><th>Default</th><th>Range</th><th>What it does</th></tr>
+<tr class="grp"><td colspan="4">Running automatically</td></tr>
+<tr><td>Start delay</td><td>10 s</td><td>0–600 s</td><td>How long the inverter must ask before starting</td></tr>
+<tr><td>Stop delay</td><td>10 s</td><td>0–1800 s</td><td>How long after the inverter is done before stopping</td></tr>
+<tr><td>Minimum run</td><td>5 min</td><td>0–240 min</td><td>Shortest run once started</td></tr>
+<tr><td>Never run longer than</td><td>off</td><td>0–48 h</td><td>Stops a run that goes on this long; 0 = no limit</td></tr>
+<tr class="grp"><td colspan="4">Start and stop checks</td></tr>
+<tr><td>On confirm</td><td>10 s</td><td>1–60 s</td><td>Power on this long counts as running</td></tr>
+<tr><td>Off confirm</td><td>10 s</td><td>1–60 s</td><td>Power off this long counts as stopped</td></tr>
+<tr><td>Tries</td><td>3</td><td>1–6</td><td>Tries to start, and to stop, before the alarm</td></tr>
+<tr><td>Rest between start tries</td><td>20 s</td><td>5–600 s</td><td>Pause before trying to start again</td></tr>
+<tr class="grp"><td colspan="4">Exercise runs</td></tr>
+<tr><td>Exercise runs</td><td>on</td><td>on, off</td><td>Only in Automatically</td></tr>
+<tr><td>Every</td><td>9 h</td><td>1–11.5 h</td><td>Run if the generator hasn't run for this long</td></tr>
+<tr><td>For</td><td>5 min</td><td>1–30 min</td><td>Length of an exercise run</td></tr>
+<tr><td>After a restart</td><td>10 min</td><td>0–120 min</td><td>First exercise after power-up; 0 = wait the full interval</td></tr>
+<tr class="grp"><td colspan="4">This box</td></tr>
+<tr><td>Inverter signal</td><td>closed means start</td><td>closed, open</td><td>Which state of the dry contact means "run the generator"</td></tr>
+<tr><td>Home Wi-Fi</td><td>not set</td><td>web only</td><td>Network and password for the box to join</td></tr>
+<tr><td>Box Wi-Fi password</td><td><code>generator</code></td><td>web only</td><td>Password of the box's own network, at least 8 characters</td></tr>
+<tr><td>PIN</td><td><code>1234</code></td><td>web only</td><td>4 to 8 digits, needed to change things on the web page</td></tr>
+<tr><td>Name of this box</td><td>GenAutoStart</td><td>web only</td><td>Also the name of its own Wi-Fi network</td></tr>
+<tr><td>AC sense leads</td><td>Connected</td><td>connected, not connected</td><td>How it knows the generator is running (section 3)</td></tr>
+<tr><td>Battery reading</td><td>1.000</td><td>0.800–1.200</td><td>Trim to match your meter; 1.010 reads 1% higher</td></tr>
+<tr><td>Screen off after</td><td>10 min</td><td>0–120 min</td><td>0 keeps it on</td></tr>
+<tr><td>Knob direction</td><td>normal</td><td>normal, reversed</td><td>Swap if turning the knob moves the wrong way</td></tr>
+<tr><td>Screen upside down</td><td>on</td><td>on, off</td><td>On for this lid, where the screen is fitted pins toward the bottom</td></tr>
+<tr><td>Wi-Fi and this web page</td><td>on</td><td>on, off</td><td>Off saves a little power; then only the box's own screen works</td></tr>
+<tr class="grp"><td colspan="4">Sound</td></tr>
+<tr><td>Beep before each start</td><td>on</td><td>on, off</td><td>Warns anyone nearby that the generator is about to crank</td></tr>
+<tr><td>Alarm</td><td>on</td><td>on, off</td><td>Beeps every 15 s while an alarm is waiting to be cleared</td></tr>
+</table>
+
+<h3>B. Generator timing</h3>
+<p>Each generator keeps its own timing; the make you pick fills it in. Change it on the generator's page (<i>Timing and remote code</i>) or on the box (Menu → Generators → the generator → Timing).</p>
+<table class="small">
+<tr><th>Setting</th><th>Predator 5000</th><th>WEN DF452iX</th><th>Something else</th><th>What it does</th></tr>
+<tr><td>Start presses</td><td>2</td><td>1</td><td>1</td><td>Presses of Start to start it (1–4)</td></tr>
+<tr><td>Stop presses</td><td>1</td><td>1</td><td>1</td><td>Presses of Stop to stop it (1–3)</td></tr>
+<tr><td>Start hold / Stop hold</td><td>0.5 s</td><td>0.5 s</td><td>0.5 s</td><td>How long each press is held (0.1–5 s; 3 s for "press and hold")</td></tr>
+<tr><td>Press gap</td><td>1.5 s</td><td>1.5 s</td><td>1.5 s</td><td>Time between presses</td></tr>
+<tr><td>Start wait</td><td>30 s</td><td>120 s</td><td>60 s</td><td>Longest it may take to start before that try counts as failed</td></tr>
+<tr><td>Stop wait</td><td>30 s</td><td>30 s</td><td>30 s</td><td>Longest it may take to stop</td></tr>
+</table>
+
+<h3>C. Specifications</h3>
+<table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Supply</td><td>12–60 V DC, about 1 W; on-board 1 A slow-blow fuse</td></tr>
+<tr><td>Inverter input</td><td>Dry contact (NO and C), isolated by optocoupler</td></tr>
+<tr><td>Generator sense</td><td>120/240 V AC, 50/60 Hz, isolated by optocoupler</td></tr>
+<tr><td>Radio</td><td>433.92 MHz (CC1101); copies a fixed-code remote such as the Predator 5000 or WEN DF452iX remote</td></tr>
+<tr><td>Generators</td><td>Up to 4 stored, one in use</td></tr>
+<tr><td>Processor</td><td>ESP32-S3, MicroPython firmware 1.1.0, Wi-Fi</td></tr>
+<tr><td>Hardware</td><td>PCB Rev A, enclosure Rev A</td></tr>
+<tr><td>Display and controls</td><td>1.3" 128×64 OLED (SH1106), rotary knob with push, BACK button, 3 LEDs, buzzer</td></tr>
+<tr><td>Enclosure</td><td>3D-printed tray, lid and gland plate; 3 PG7 glands</td></tr>
+</table>
+
+<h3>D. Spare parts</h3>
+<ul>
+<li>Fuses, both lines: 5×20 mm ceramic time-delay 2 A, rated 400 V DC / 500 V AC (Littelfuse 0477002.MXP).</li>
+<li>Antenna: 433 MHz SMA.</li>
+<li>Firmware, simulator, drawings and build files: the project's GitHub repository (see README.md there).</li>
+</ul>
+
+<h3>E. Credits</h3>
+<p>Designed and built by Ryan Fortelney, with the circuit board, firmware, enclosure and documentation developed together with Claude, an AI assistant made by Anthropic. Model: Claude Opus 5.5.</p>
+</section>
+</body>
+</html>

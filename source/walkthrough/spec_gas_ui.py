@@ -1,85 +1,127 @@
 INTRO = """
-The OLED screens and the menus you work with the knob and BACK button. The screen is 128 × 64 dots: a 9-dot title bar plus 6 lines of 16 characters. `main.py` passes each knob or button event to `event()`, and calls `draw()` 4 times a second.
+The front panel: everything you see on the 1.3-inch screen and do with the knob and BACK button. `main.py` passes it each knob or button event and asks it to draw about 4 times a second; it reads the controller's state and settings, and calls back into `main.py` for actions such as switching generator, saving a setting or the add/teach steps. It was rewritten for 1.1.0 to match the web page: three home pages, one menu, and the same words.
 """
 
 BLOCKS = [
-("Header and time formats", 1, 20, """
-- **`hms`** shows a length of time: `1h05m` from an hour up, otherwise `4m30s`.
-- **`ago`** shows how long ago something happened, as short as possible for the LOG page: seconds under 2 minutes, minutes under 2 hours, hours under 2 days, then days.
+('Header and imports', 1, 5, """
+The comments describe the front panel: a 128 × 64 screen (16 characters × 7 lines of the built-in font), the knob (turn, press, hold) and BACK. On the home screen, turning flips between Status, History and About; pressing opens the menu. Every screen is one entry on a **stack**: pressing goes in, BACK (or holding the knob) comes back out. The choices and words match the web page. It uses `framebuf` (for the large letters) and `gas_core` (settings and states).
 """),
-("Menus and pages", 23, 28, """
-The text of each menu, in order: the main menu, the Radio / pairing menu and the Reset menu. `PAGES` are the four home pages you turn through with the knob: STATUS, STATS, LOG, INFO. The code finds menu items by their position or the start of their text, so renaming one here can need a change further down.
+('Time formats', 8, 25, """
+- **`hms`**: a duration as `45s`, `3m07s` or `2h05m`.
+- **`ago`**: how long ago, as short as possible: `40s`, `12m`, `5h`, `3d`.
 """),
-("Screen state", 31, 47, """
-What the screens remember between events:
-- `page` = which home page; `level` = which screen (home, menu, settings, edit, radio, pair, profiles, reset, confirm, code); `sel` = highlighted line; `top` = first visible line of a long list.
-- `flash_msg` / `flash_t` = a short message shown for 2 s across the bottom (**`flash`** sets it).
-- `dirty_cfg` = a setting was changed but not saved yet; `confirm` and `code` hold the Yes/No question or the reset code being entered.
+('Fitting text into 16 characters', 28, 47, """
+- **`fit`** puts a label on the left and a value on the right of one 16-character line (`Start delay  10s`), cutting the label if needed.
+- **`wrap`** breaks a longer text into 16-character lines at spaces, for the History list.
 """),
-("Handling BACK", 49, 71, """
-BACK (the button, or a long press of the knob) means "go back one level":
-- on a home page it silences an alarm;
-- while editing a setting, back to the settings list; while dialling a code, cancel;
-- from Settings, save first if anything changed; from the Pair screen back to the Radio menu; from the other sub-menus back to the main menu with the right item highlighted;
-- from the main menu or anything else, back to the home pages.
+('Settings as the panel shows them', 49, 66, """
+- **`SETTING_GROUPS`**: the five groups of Menu → Settings, the same as the web page: Running auto, Start/stop checks, Exercise runs, This box and Sound. Each setting has a short label, the word shown for 0 if 0 means something ("Off", "Never"), and a hint line for the edit screen ("Inverter asking").
+- **`GEN_SETTINGS`**: the generator's own timing, shown under Menu → Generators → the generator → Timing.
 """),
-("Knob turns and clicks", 72, 126, """
-What a turn or click does depends on the screen:
-- **Home pages:** turning changes page; a click opens the main menu (and silences an alarm).
-- **Lists** (main, radio, settings, profiles, reset): turning moves the highlight, stopping at the ends; a click chooses the item (`choose`).
-- **Editing a setting:** turning changes the value (`G.adjust`) and marks settings as changed; a click goes back to the list. The new value is saved when you leave Settings.
-- **Pair screen:** a click sends the pairing signal.
-- **Reset code:** turning sets the current digit 0–9; a click accepts it. When all 3 digits are in and they match, the action runs; otherwise "Wrong code". Either way it returns to the menu it came from.
-- **Yes/No:** turning swaps between No and Yes; a click on Yes runs the action and shows its result (or an error such as "only when IDLE"). Start, Stop and Exercise go back to the STATUS page afterwards.
+('Words for choices and states', 67, 70, """
+- **`CHOICE_TEXT`** shows the settings' stored values in plain words ("Conn" and "None" for the AC sense leads, for example).
+- **`BIG`** is the word drawn in large letters on the Status page for each state: OFF, STARTING, RUNNING, STOPPING or ALARM (the retry wait still says STARTING).
+- **`HOME_PAGES`**: three pages to turn through.
 """),
-("Profile list, reset codes and Yes/No", 128, 148, """
-- **`profile_items`** builds the profile list: each name with `*` beside the one in use, "+ Add profile" while there are fewer than 4, and "< Back".
-- **`ask_code`** protects the dangerous actions (Reset settings, Factory reset, Erase codes, replacing codes): it makes a random 3-digit code (100–999) and shows it, and you dial it in. A new code each time, so a stray press or a curious visitor can't trigger it.
-- **`ask`** shows a Yes/No screen with the cursor starting on **No**, so an extra press does nothing.
+("Showing a setting's value", 73, 84, """
+A choice gets its plain word; a 0 that means something gets its word ("Off"); on/off settings show On or Off; everything else uses `gas_core`'s `fmt_setting` (`9h00`, `0.5s`, `1.000`).
 """),
-("Choosing a menu item", 150, 235, """
-- **Main menu:** Start, Stop and Exercise ask Yes/No, then queue the command for the controller. Clear fault/ack runs at once. Settings, Gen profile, Radio and Reset open their menus.
-- **Reset menu:** Reset stats asks Yes/No; Reset settings and Factory reset need the 3-digit code.
-- **Radio menu:**
-  - Learn START/STOP queues a learn job (it runs in `main.py`'s loop) and shows "Hold fob 2x..." or "Hold fob OFF...".
-  - Clone remote and New remote ID run straight away and show the result.
-  - Pair to gen opens the pairing screen.
-  - Send START/STOP sends one press.
-  - Codes, no fob asks Yes/No, or needs the 3-digit code if working codes already exist (it would replace them). It is refused unless the controller is IDLE.
-  - Erase codes always needs the 3-digit code and IDLE.
-- **Profiles:** picking another profile asks "Use …?" (only in IDLE); "+ Add profile" asks, then adds "Generator N"; the one in use says "Already in use".
-- **Settings:** a setting opens it for editing; the last line, "< Save & back", saves if anything changed.
+('Starting values and the flash message', 87, 98, """
+- `st` is the screen stack, starting with the home screen on page 0 (Status).
+- `flash_msg` is a short note shown for 2 s across the bottom line ("Saved", "Cancelled").
+- `wz` holds where the panel's add / teach / connect steps are; the learning itself lives in `app.setup` in `main.py`, shared with the web page's way of doing it.
 """),
-("Drawing helpers", 237, 255, """
-- **`title`** draws the white title bar with black text, and optional right-hand text such as `2/4`.
-- **`rf_short`** is the short radio line: "RF clone ready", "RF own ID ready", "RF: no codes" or "RF: no CC1101".
-- **`line`** draws one of the 6 lines (9 dots apart, below the title), cut to 16 characters; `inv` draws it white-on-black for a highlight.
+('The screen stack', 100, 117, """
+- **`top`** is the screen being shown; **`push`** opens a new one on top (with its cursor at the first line); **`pop`** goes back one (never past home); **`home`** goes straight back to the home screen.
+- **`idle`**: whether generator changes are allowed right now (only while idle or in an alarm).
 """),
-("Home pages", 257, 311, """
-`draw` clears the picture, then draws the current screen.
-- **STATUS:** mode and state (TRY 1/3 while starting; flashing in FAULT); generator on/off and the request (YES, `...` while the start delay counts, or no); battery voltage; AC frequency or `AC --`; then run time, the next retry, the fault hint or the time to the next exercise; and the latest message, shown in two halves 3 s each if it is longer than 16 characters.
-- **STATS:** good and failed starts, exercises, self-stops and faults, total run hours, last run length.
-- **LOG:** the 6 newest events, newest at the top, each with its age. 12 characters fit after the age, so longer messages show in 12-character parts, 2.5 s each.
-- **INFO:** version and time since boot; the IP address (or the Wi-Fi state); the profile name; run detect; the dry contact and battery; the radio line.
+('Lists: the menu, mode and generators', 119, 148, """
+`items` builds the lines of whichever list is open. Each line is (label, what pressing it does, and optionally a value shown on the right).
+- **Menu:** *Stop generator* while it is starting, running or stopping, otherwise *Start generator* (only with a generator); *Clear alarm* only in an alarm; *Exercise now* only when idle, in Automatic, with exercise runs on. Start, Stop and Exercise go through the No/Yes screen first. Then Mode (with its current value), Generators, Settings, History, Reset… and About.
+- **Mode:** Automatic or Manual, the current one marked `*`.
+- **Generators:** each generator (`*` = in use), then *+ Add generator* if there is room for another.
 """),
-("Menus, code entry and profiles", 312, 329, """
-- **Main and radio menus:** a title (MENU, or RF plus the profile name) and the list.
-- **Reset code:** "To confirm, dial this code: 123", what you have dialled so far with the current digit in brackets, and the help lines.
-- **Reset menu** and the **profile list** (with `in use/4` in the title).
+('Lists: one generator, timing, settings and reset', 149, 186, """
+- **One generator:** *Use this* (or, for the one in use, *Send Start* and *Send Stop*); *Teach remote* (or *Connect again* if it uses the box's own remote ID); for a Predator or WEN, the other way (*New remote ID*, or *Teach remote*); *Timing…*; and *Delete*, which asks for a dialled code and isn't offered for the generator in use.
+- **Timing:** that generator's seven settings with their values.
+- **Settings:** the five groups, then the settings of the chosen group with their values. Pressing one opens the edit screen.
+- **Reset:** *Clear history* (No/Yes), *Reset settings* and *Factory reset* (each needs a dialled code).
+- Every list ends with *< Back*.
 """),
-("Pairing screen", 330, 344, """
-Step-by-step pairing instructions that depend on the profile's pair signal:
-- **WEN (ON+OFF):** battery switch on, press the generator's PAIR button once (red), then click the knob within 5 s to send ON+OFF.
-- **Predator (START):** generator switch on, hold its START 10 s until the green LED, then click the knob to send START.
-
-The last line shows whether codes are ready.
+('Actions', 188, 240, """
+- **`cmd`** sends a command to the controller (start, stop, clear, exercise, test presses), logs where it came from ("Box: Start pressed"; not for Clear alarm, which the controller logs itself), returns to the home screen and flashes a note. Start and Exercise first check there is a generator with codes ("No codes yet").
+- **`set_mode`** saves Automatic or Manual.
+- **`use_gen`** asks "Use …?" and switches generator (only while idle: "Stop it first").
+- **`del_gen`** deletes a generator and goes back to the list.
+- **`clear_hist`** zeroes the counters and empties the event list.
+- **`edit_gen`** opens the edit screen for one of a generator's timing settings (not for the one in use while it is running).
+- **`ask`** opens the No/Yes screen; **`code`** opens the dial-a-code screen with a random 3-digit number from 100 to 999, so a reset or delete can't happen by an accidental press.
 """),
-("Settings, Yes/No and the flash message", 345, 369, """
-- **Settings:** the list of setting names with their values on the right, and "< Save & back". While editing, a box over the list shows the setting's name and `< value >`.
-- **Confirm:** the question, then No and Yes with the chosen one highlighted.
-- Finally, a flash message (if under 2 s old) is drawn as a white strip across the bottom.
+('Add, teach and connect: getting around', 242, 276, """
+The same steps as the web page's guided setup, drawn on the panel:
+- **`wz_begin`** starts: for a new generator at "Which make?"; for an existing one it starts the shared setup (`app.setup_begin`) at the step asked for (teach, new ID or connect). Only while idle.
+- **`wz_go`** moves to a step, optionally after a wait (`wait` seconds, then step `after`), used while presses are being sent.
+- **`wz_end`** closes the steps with a note; **`wz_cancel`** also cancels the shared setup.
+- **`wz_finish`** saves: a new generator gets an automatic name ("Predator 1", which you can change on the web page) and is added; an existing one has its remote updated.
 """),
-("Scrolling lists", 371, 385, """
-Shows 6 rows of a longer list. `top` moves so the highlighted line is always visible. For settings, each value is right-aligned and the name is cut to fit beside it in 16 characters. The highlighted row is drawn inverted.
+('The steps: make and teaching the remote', 278, 314, """
+`wz_def` describes the current step as (title, lines of text, options). The drawing and the knob both use it.
+- **make:** Predator 5000, WEN DF452iX or Other; picking one starts the shared setup.
+- **teach:** shows how many good presses of each button were heard ("Start: 1 of 2", then "ok"). While listening it says which button to press. *Listen Start* (then *Listen Stop*) asks for one 1.5 s listen. If either button turns out to change its code every press, it says the remote can't be copied. When both are done, *Next* uses the copied codes, then goes to "how does the remote start it" (other generators) or the test. For a Predator or WEN, before any press is heard, *No remote?* leads to a new remote ID.
+"""),
+('The steps: new remote ID and connecting', 315, 335, """
+- **newid:** warns that the generator may forget its handheld remote (the Predator keeps only one), then *Make new ID* or back to *Teach remote*.
+- **pair:** what to do on the generator (Predator: hold its switch 10 s until it flashes green; WEN: press its pairing button), then *Connect* sends the pairing signal and waits while it is sent.
+- **didc:** "Did it connect?" Yes goes to the test; No offers *Try again*, *Teach remote* or *Cancel*.
+"""),
+('The steps: presses and testing', 336, 386, """
+- **how / howstop** (other generators): one press, two presses, or press and hold, first for Start, then for Stop.
+- **test:** *Start* presses Start the generator's way and waits long enough for the presses plus 3 s; *Skip test* saves without testing.
+- **didstart:** "Did it start?" Yes: if AC sense is in use but no power was sensed, it says so (*Test again*, or *No AC sense*, which sets the AC sense leads to not connected); otherwise it presses Stop and finishes. No: suggests fuel and the switch, and for other generators offers trying one or two presses instead.
+- **done:** "Add Predator 1. Use it now?"
+"""),
+('Moving on by itself', 387, 398, """
+Called every time the screen is drawn: when a step's wait is over (for example the pairing signal has been sent), it moves to the next step, or after the test Stop, finishes.
+"""),
+('Knob and BACK: going back', 400, 417, """
+`event` gets `cw`, `ccw`, `click` or `back` from `main.py`. **BACK** on the home screen silences the alarm (and flashes "Alarm silenced"); in the add/teach steps it cancels them; on the code screen it cancels ("Cancelled"); anywhere else it goes back one screen.
+"""),
+('Knob turns and presses', 418, 486, """
+`d` is +1 or -1 for a turn. Then, depending on the screen on top:
+- **home:** turning flips the page; pressing opens the menu (and silences an alarm).
+- **list:** turning moves the cursor; pressing does that line's action.
+- **edit:** turning changes the value with `adjust` (by its step, within its range); pressing saves it, to the generator's own settings or the box's, logs "Box: Start delay set to 20s", goes back and flashes "Saved". A generator's timing can't be saved while it is running.
+- **ask (No/Yes):** turning picks No or Yes; pressing closes it and only acts on Yes. It always opens on No, so one stray press does nothing.
+- **code:** turning picks a digit, pressing adds it; after three digits a right code runs the action, a wrong one flashes "Wrong code".
+- **log:** turning scrolls the History; pressing closes it. **about:** pressing closes it.
+- **steps:** turning picks an option, pressing does it.
+"""),
+('The value on the edit screen', 487, 490, """
+The value being edited, as text, before it is saved.
+"""),
+('Drawing helpers', 492, 516, """
+- **`title`**: a white bar across the top with black text (and an optional note on the right, such as `AUTO`).
+- **`line`**: one of the 6 lines below the title, optionally white-on-black for the cursor.
+- **`big`**: text at twice the size (8 characters across): the word is drawn small in a scratch buffer, then each dot is drawn as a 2 × 2 square.
+"""),
+("The Status page's last line", 518, 538, """
+What happens next, in 16 characters: "Add one in Menu" with no generator; the run time while running; "Try 1/3" while starting; the retry countdown; "Stop try 1/3"; in an alarm, why ("Didn't start", "Didn't stop", "Stalled 3x"); "Manual mode"; or the time to the next exercise run.
+"""),
+('Drawing the home pages', 540, 580, """
+`draw` is called 4 times a second. It first lets the steps move on, clears the picture, then draws the screen on top.
+- **Status:** title bar with the mode; the state in large letters (NO GEN without a generator, STARTED instead of RUNNING without AC sense, blinking during an alarm); the generator's name; AC frequency (or none) and battery voltage; whether the inverter is asking; and the last line from above.
+- **History:** start counts, hours run and exercise runs, a line, then the latest 2 events with how long ago, each on up to 2 lines.
+- **About:** the box's name, firmware version, board revision, and the IP address (or the Wi-Fi state), plus "Radio not found" if the radio isn't answering.
+"""),
+('Drawing lists, edit, No/Yes and the code', 581, 627, """
+- **Lists:** the title (with a count on Generators, or `*` on the generator in use), then up to 6 lines, scrolling so the cursor stays in view.
+- **Edit:** the setting's name, the value in large letters, its hint, and "Turn, then press".
+- **No/Yes:** the question on two lines and two boxes, the chosen one filled.
+- **Code:** "Dial code 639 to confirm:", the digits entered so far and the one being chosen, and "BACK cancels".
+"""),
+('Drawing History, the steps and the flash note', 628, 650, """
+- **History** (from the menu): newest first, 3 events at a time, each wrapped onto up to 2 lines, with a position count on the title bar.
+- **Steps:** the step's title, its lines of text, and its options at the bottom with the cursor.
+- **Flash note:** for 2 s after something happens, a white bar across the bottom line with the note centred.
 """),
 ]

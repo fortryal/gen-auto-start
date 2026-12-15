@@ -1,6 +1,6 @@
 # Gen Auto-Start Controller
 
-**PCB Rev A · Enclosure Rev A · Firmware 1.0.0**
+**PCB Rev A · Enclosure Rev A · Firmware 1.1.0**
 
 A small controller that starts and stops a remote-start inverter generator by radio, whenever an off-grid inverter's dry contact asks for it. It confirms the generator is really running by sensing its AC output, retries a failed start, runs the generator on a schedule so the engine and its remote receiver stay ready, and can be watched and controlled from a phone over Wi-Fi.
 
@@ -14,11 +14,12 @@ Built and tested with a **Predator 5000** inverter generator (Harbor Freight 701
 
 - **Starts by radio:** learns (clones) the 433.92 MHz code of your generator's key fob, or becomes its own remote that you pair once. No wires to the generator.
 - **Follows the inverter:** the SP6548 dry contact closes on low battery; the controller starts the generator, runs it at least the minimum time, and stops it when the inverter is done.
-- **Checks it worked:** isolated AC sense confirms the generator is running. Up to 3 start tries, then FAULT with an alarm.
-- **Exercises the generator** every 10 h (the Predator's remote receiver shuts down after 12 h without a start).
-- **Up to 4 generator profiles**, each with its own remote codes and settings (Predator and WEN templates).
+- **Checks it worked:** isolated AC sense confirms the generator is running. Up to 3 tries to start (and to stop), then an alarm.
+- **Exercises the generator** every 9 h (the Predator's remote receiver shuts down after 12 h without a start).
+- **Automatically or Manually:** follow the inverter, or only start and stop when you say so.
+- **Up to 4 generators**, each with its own remote codes and timing, added by a guided setup (Predator 5000, WEN DF452iX or another generator).
 - **Front panel:** 1.3" OLED, knob, BACK button, PWR / RUN / FAULT lights and a buzzer.
-- **Phone web page:** status, start/stop, settings, radio learning and pairing, backup and restore.
+- **Phone web page:** status in plain words, start/stop, live charts (last minute, hour or day), settings, guided generator setup, history, backup and restore. Works with no internet.
 
 ## Hardware
 
@@ -35,21 +36,21 @@ Built and tested with a **Predator 5000** inverter generator (Harbor Freight 701
 
 | Folder | Contents |
 | --- | --- |
-| [`docs/`](docs) | **[Build guide](docs/GenAutoStart_build_guide.pdf)**, **[user manual](docs/GenAutoStart_user_manual.pdf)**, **[firmware walkthrough](docs/GenAutoStart_firmware_walkthrough.pdf)** (every line of code explained), the **[simulator](docs/simulator.html)** (download and open in a browser) and the pictures |
-| [`firmware/`](firmware) | The seven MicroPython files to copy onto the board |
+| [`docs/`](docs) | **[Build guide](docs/GenAutoStart_build_guide.pdf)**, **[user manual](docs/GenAutoStart_user_manual.pdf)**, **[firmware walkthrough](docs/GenAutoStart_firmware_walkthrough.pdf)** (every line of code explained), the **[simulator](docs/simulator.html)** and **[board explorer](docs/board_explorer.html)** (download and open in a browser) and the pictures |
+| [`firmware/`](firmware) | The files to copy onto the board: seven MicroPython files and the web page `www.gz` |
 | [`hardware/pcb/`](hardware/pcb) | Gerbers (and `GenAutoStart_RevA_gerbers.zip`), JLCPCB BOM and CPL files, full BOM, schematic |
 | [`hardware/enclosure/`](hardware/enclosure) | STL files and a Bambu Studio print plate |
-| [`source/`](source) | The scripts that generate the board, enclosure, diagrams, simulator board view and walkthrough, plus the firmware tests |
+| [`source/`](source) | The scripts that generate the board, enclosure, diagrams, web page (`web/build.py`), simulator, board explorer, manuals (`manual/build_manual.py`) and walkthrough (`walkthrough/make_pdf.py`), plus the firmware tests |
 
 ## Getting started
 
 1. **Order the board** from JLCPCB with PCB assembly, using the files in `hardware/pcb/` (build guide: *Ordering the board from JLCPCB*).
 2. **Print the enclosure** from `hardware/enclosure/` and buy the lid parts listed in the build guide.
 3. **Assemble and power-test** the board, then fit the lid parts and wire the three cables (battery, AC sense, dry contact).
-4. **Install MicroPython** (the ESP32-S3 **Octal-SPIRAM** build) and copy the seven files in `firmware/` to the board with Thonny.
-5. **Learn your fob**, set up the inverter, and run the commissioning tests in the build guide before leaving it unattended.
+4. **Install MicroPython** (the ESP32-S3 **Octal-SPIRAM** build) and copy everything in `firmware/` (seven `.py` files and `www.gz`) to the board with Thonny.
+5. **Add your generator** (the web page's guided setup copies your remote), set up the inverter, and run the commissioning tests in the build guide before leaving it unattended.
 
-Try the [simulator](docs/simulator.html) first: it runs the real controller logic in your browser, and its Board tab has lessons on how each circuit works.
+Try the [simulator](docs/simulator.html) first: the web page and the box's screen and knob side by side, with a simulated generator and inverter. The [board explorer](docs/board_explorer.html) shows the real board's tracks with lessons on how each circuit works.
 
 ## Running the firmware tests
 
@@ -57,10 +58,12 @@ The tests run the real firmware on a desktop Python with mocked hardware:
 
 ```
 cd source/tests
-python3 test_core.py      # also test_rf, test_profiles, test_backup, test_factory, test_protect, test_button, test_webradio
+python3 test_core.py      # also test_rf, test_button, test_api, test_panel, test_webpoll
+python3 test_page.py      # the web page in a real browser (needs Playwright)
+python3 devserver.py      # the test bench: open http://localhost:8800 to use the real page on a simulated generator
 ```
 
-They need Python 3 and Pillow.
+They need Python 3, Pillow and numpy; `test_page.py` also needs Playwright with Chromium.
 
 ## Safety
 
@@ -72,7 +75,7 @@ The controller starts a generator automatically, at any time, without warning, a
 | --- | --- |
 | PCB | Rev A (silkscreen "GEN AUTO-START REV A") |
 | Enclosure | Rev A |
-| Firmware | 1.0.0 (shown in the boot log and on the INFO page) |
+| Firmware | 1.1.0 (shown in History when the box starts, and on the box's About screen) |
 
 How the numbers move:
 

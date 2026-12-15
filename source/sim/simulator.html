@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAutoStart 1.1.0 simulator</title>
+<meta name="claude:search" content="A clickable simulator of a generator auto-start controller's web interface and its front panel. You can start and stop a simulated generator, switch between automatic and manual running, add generators through a guided setup on the web page or with the box's knob, adjust each generator's timing, and change settings written as plain sentences, with live AC and battery charts, history, backup, restore and reset. A simulated 128 by 64 pixel display with a knob, BACK button, LEDs and buzzer mirrors the same generator, and test controls simulate the inverter, failed starts and stops, stalls and wiring faults. It looks like a clean phone-sized control app in aluminium grey, black and orange beside a grey enclosure with a black OLED screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.24.0/tabler-icons.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#ececed);--mute:light-dark(#62656b,#9a9da3);--line:light-dark(#d9dbde,#2e3135);--soft:light-dark(#f2f3f4,#25282c);--acc:#ff4f00;--accInk:light-dark(#c23a00,#ff8a4d);--accSoft:light-dark(#ffe9df,#3a2216);--bad:light-dark(#c4281c,#ff7a6e);--badSoft:light-dark(#fde8e6,#3a1d1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 10px}
+a{color:var(--accInk)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:1100px;margin:0 auto;padding:28px 16px 8px}
+.top h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0 0 8px;font-weight:700;letter-spacing:-.02em}
+.top p{margin:0;color:var(--mute);max-width:62ch}
+.wrap{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="top">
+<h1>GenAutoStart simulator</h1>
+<p>Try firmware 1.1.0 in your browser. The left panel is the controller's web page; the box's screen, knob and BACK button are on the right, with test controls to play the inverter, the generator and its faults. Everything is simulated; nothing talks to real hardware. For how the board itself works, open the <a href="board_explorer.html">board explorer</a>.</p>
+</div>
+
+<div class="wrap">
+<style>
+.dev{background:var(--card);border-radius:22px;border:1px solid var(--line);overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+.bar b{font-size:17px;flex:1}
+.pill{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute);font-weight:500}
+.pill.run{background:var(--accSoft);color:var(--accInk)}.pill.bad{background:var(--badSoft);color:var(--bad)}
+.lock{min-height:36px;padding:0 10px;font-size:13px;display:flex;align-items:center;gap:4px}
+.tabs{display:flex;gap:4px;padding:0 12px 10px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs a{text-decoration:none;color:var(--mute);font-size:14px;padding:8px 12px;border-radius:8px;white-space:nowrap;font-weight:500}
+.tabs a.on{background:var(--soft);color:var(--ink)}
+#view{padding:18px 16px 24px;min-height:560px}
+.hero{text-align:center;padding:6px 0 20px}
+.orb{width:84px;height:84px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:var(--soft);font-size:38px;color:var(--mute)}
+.orb.run{background:var(--acc);color:#fff}.orb.go{background:var(--accSoft);color:var(--accInk)}.orb.bad{background:var(--badSoft);color:var(--bad)}
+.orb.go i{animation:spin 1.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.hero h2{font-size:24px;margin:0;line-height:1.2;font-weight:700}
+.hero p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.r2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.big{min-height:54px;font-size:17px;font-weight:500;width:100%}
+.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.go-b{background:var(--acc);color:#fff;border-color:var(--acc)}
+.danger{color:var(--bad)}
+.lab{font-size:13px;color:var(--mute);margin:20px 0 6px;font-weight:500}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0;line-height:1.45}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;font-size:15px;background:transparent}
+.seg button.on{background:var(--ink);color:var(--card)}
+.card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--card);width:100%;text-align:start}
+.card i.ic{font-size:22px;color:var(--mute)}
+.card .t{flex:1}.card .t div:first-child{font-weight:500}.card .t div+div{font-size:13px;color:var(--mute)}
+.card.btn:hover{background:var(--soft)}
+.bdg{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--mute);font-weight:500;white-space:nowrap}
+.bdg.acc{background:var(--accSoft);color:var(--accInk)}.bdg.bad{background:var(--badSoft);color:var(--bad)}
+.lnk{border:0;background:none;color:var(--accInk);padding:0;min-height:36px;font-size:15px;font-weight:500}
+.back{border:0;background:none;padding:0;min-height:36px;color:var(--mute);display:flex;align-items:center;gap:4px}
+.dots{display:flex;gap:6px;margin-bottom:16px}.dots span{flex:1;height:4px;border-radius:2px;background:var(--line)}.dots span.on{background:var(--acc)}
+.wh{font-size:20px;font-weight:700;margin:0 0 4px;line-height:1.25}
+.step{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;font-size:15px}
+.step b{width:24px;height:24px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.sen{font-size:16px;line-height:2.3;margin:0}
+.sen input{width:64px;text-align:center;padding:4px 6px}
+.sw{display:flex;align-items:center;gap:12px;padding:10px 0}
+.sw span{flex:1}
+.tog{width:52px;min-height:30px;height:30px;border-radius:99px;padding:0;position:relative;background:var(--line);border:0;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.tog.on{background:var(--acc)}.tog.on::after{left:25px}
+.sh{font-size:18px;font-weight:700;margin:28px -16px 12px;padding:16px 16px 0;border-top:8px solid var(--soft)}
+.sh.first{margin-top:0;border-top:0;padding-top:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{background:var(--soft);border-radius:12px;padding:12px}
+.tile div:first-child{font-size:13px;color:var(--mute)}.tile div+div{font-size:24px;font-weight:700}
+.log{font-size:14px;border-top:1px solid var(--line);margin-top:8px}
+.log div{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.log span{color:var(--mute);font-variant-numeric:tabular-nums;flex:none;white-space:nowrap;min-width:6.5em}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv span:first-child{color:var(--mute)}
+.kv input,.kv select{width:110px;padding:4px 8px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mute);margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.note.bad{background:var(--badSoft);color:var(--bad)}
+textarea{width:100%;min-height:120px}
+</style>
+<section class="dev" aria-label="Controller web page">
+<div class="bar"><b id="bname">GenAutoStart</b><span class="pill" id="pill">Off</span><button class="lock" id="lockb"></button></div>
+<nav class="tabs" id="tabs"><a href="#home">Home</a><a href="#gens">Generators</a><a href="#prefs">Settings</a><a href="#history">History</a></nav>
+<div id="view"></div>
+</section>
+
+<style>
+.side{display:grid;gap:24px;align-content:start}
+.sim{background:#111214;color:#ececed;border-radius:22px;padding:20px}
+.box{background:light-dark(#c9ccd1,#2a2d31);border-radius:22px;padding:18px 18px 16px;border:1px solid var(--line)}
+.box h2{margin:0 0 2px;font-size:20px}.box>p{margin:0 0 12px;font-size:14px;color:var(--mute)}
+.scr{background:#06080a;border-radius:10px;padding:12px;position:relative;border:6px solid #15171a}
+#oled{display:block;width:100%;max-width:512px;margin:0 auto;image-rendering:pixelated;aspect-ratio:2/1}
+#oledOff{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#5c6166;font-size:13px}
+.leds{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:12px 2px 0;font-size:13px;font-weight:500}
+.leds span{display:flex;align-items:center;gap:6px}
+.led{width:12px;height:12px;border-radius:50%;background:#3a3d42;border:1px solid rgba(0,0,0,.3)}
+.led.g.on{background:#2ad15a;box-shadow:0 0 8px #2ad15a}.led.r.on{background:#ff3b30;box-shadow:0 0 8px #ff3b30}
+#lBuz{color:var(--mute)}#lBuz.on{color:var(--accInk)}
+.ctl{display:grid;grid-template-columns:56px 1fr 56px;gap:10px;align-items:center;margin-top:14px}
+.ctl button{min-height:56px;font-size:22px}
+.knob{border-radius:50%!important;width:96px;height:96px;margin:0 auto;font-size:15px!important;font-weight:700;background:radial-gradient(circle at 40% 35%,#55595f,#24262a)!important;color:#fff!important;border:3px solid #15171a!important}
+.back2{margin-top:10px;width:100%;font-weight:700;letter-spacing:.04em}
+.kh{font-size:13px;color:var(--mute);margin:10px 0 0}
+.sim h2{margin:0 0 4px;font-size:20px}
+.sim p{margin:0 0 14px;color:#9a9da3;font-size:14px}
+.sim .sw{border-bottom:1px solid #2e3135}
+.sim button{background:#1d1f22;border-color:#2e3135;color:#ececed}
+.sim .tog{background:#3a3d42}.sim .tog.on{background:var(--acc)}
+.sim .seg{border-color:#2e3135}.sim .seg button{background:transparent}.sim .seg button.on{background:#ececed;color:#111214}
+.sim input[type=range]{width:100%;accent-color:#ff4f00}
+.sim .st{font-size:14px;color:#9a9da3;margin-top:14px;line-height:1.7}
+.sim .st b{color:#ececed;font-weight:500}
+.sim .r2{margin-top:10px}
+</style>
+<div class="side">
+<section class="box" aria-label="Controller front panel">
+<h2>The box</h2>
+<p>The controller's own screen, knob and BACK button. It runs the same generator as the web page.</p>
+<div class="scr"><canvas id="oled" width="128" height="64" tabindex="0" aria-label="Controller display. Arrow keys turn the knob, Enter presses, Escape is BACK."></canvas><div id="oledOff">Screen off. Turn or press to wake it.</div></div>
+<div class="leds"><span><i class="led g on"></i>PWR</span><span><i class="led g" id="lRun"></i>RUN</span><span><i class="led r" id="lFlt"></i>FAULT</span><span id="lBuz"><i class="ti ti-volume" aria-hidden="true"></i> Buzzer</span></div>
+<div class="ctl"><button id="kL" aria-label="Turn knob left"><i class="ti ti-rotate" aria-hidden="true"></i></button><button id="kP" class="knob" aria-label="Press knob, hold to go back">PRESS</button><button id="kR" aria-label="Turn knob right"><i class="ti ti-rotate-clockwise" aria-hidden="true"></i></button></div>
+<button id="kB" class="back2">BACK</button>
+<p class="kh">Hold the knob for 1 second to go back. With the screen selected: arrow keys turn, Enter presses, Esc is BACK. Scrolling over the screen turns the knob.</p>
+</section>
+<aside class="sim" aria-label="Test controls">
+<h2>Test controls</h2>
+<p>Not part of the real page. These pretend to be the inverter, the generator and time. Demo PIN: 1234.</p>
+<div class="sw"><span>Inverter is asking for power</span><button class="tog" id="sReq" aria-label="Inverter asking for power"></button></div>
+<div class="sw"><span>Generator refuses to start</span><button class="tog" id="sFail" aria-label="Generator refuses to start"></button></div>
+<div class="sw"><span>Generator refuses to stop</span><button class="tog" id="sNoStop" aria-label="Generator refuses to stop"></button></div>
+<div class="sw"><span>Radio module missing</span><button class="tog" id="sRadio" aria-label="Radio module missing"></button></div>
+<div class="sw"><span>AC sense leads unplugged</span><button class="tog" id="sLeads" aria-label="AC sense leads unplugged"></button></div>
+<div class="sw" style="display:block"><div style="display:flex;justify-content:space-between"><span>Battery resting voltage</span><b id="sBatV">12.8 V</b></div><input type="range" id="sBat" min="10.5" max="14.5" step="0.1" value="12.8" aria-label="Battery voltage"></div>
+<p style="margin:14px 0 6px">Time speed</p>
+<div class="seg" id="sSp" style="grid-template-columns:repeat(3,1fr)"><button data-v="1" class="on">1×</button><button data-v="10">10×</button><button data-v="60">60×</button></div>
+<div class="r2"><button id="sStall">Make it stall</button><button id="sEx">Exercise run soon</button></div>
+<div class="r2"><button id="sBoot">Restart the box</button><button id="sReset">Reset simulator</button></div>
+<div class="st" id="sSt"></div>
+</aside>
+</div>
+</div>
+
+<div id="dlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;align-items:center;justify-content:center;padding:16px"><div id="dbox" style="background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:380px"></div></div>
+<div id="toast" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;font-size:15px;display:none;z-index:11;max-width:90vw"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MK={
+ pred:{label:'Predator 5000',btn:['0100','1000'],short:343,long:1065,
+  pair:"Hold the generator's Engine Start/Stop switch for 10 seconds, until its light flashes green.",
+  tap:'Tap Connect while it is flashing. The box sends Start for 2.5 seconds.',
+  t:{start_press:2,stop_press:1,start_ms:500,stop_ms:500,gap_ms:1500,start_wait_s:30,stop_wait_s:30}},
+ wen:{label:'WEN DF452iX',btn:['0001','0010'],short:337,long:945,
+  pair:"Press the pairing button on the generator.",
+  tap:'Tap Connect within 5 seconds. The box sends On and Off together for 1 second.',
+  t:{start_press:1,stop_press:1,start_ms:500,stop_ms:500,gap_ms:1500,start_wait_s:120,stop_wait_s:30}},
+ custom:{label:'Other generator',btn:['0001','0010'],short:350,long:1050,pair:null,tap:null,
+  t:{start_press:1,stop_press:1,start_ms:500,stop_ms:500,gap_ms:1500,start_wait_s:60,stop_wait_s:30}}
+};
+const SRC={own:'Its own remote ID from this box',clone:'A copy of your handheld remote',learned:'Learned from your handheld remote'};
+const TK=[['start_press','Start presses',1,5],['stop_press','Stop presses',1,5],['start_ms','Start press length (ms)',100,5000],['stop_ms','Stop press length (ms)',100,5000],['gap_ms','Gap between presses (ms)',200,5000],['start_wait_s','Wait for it to start (s)',5,300],['stop_wait_s','Wait for it to stop (s)',5,300],['run_conf_s','Seconds running before it counts',1,60],['start_tries','Start tries',1,5],['retry_wait_s','Wait between tries (s)',5,300]];
+const CFG0={req_on_s:10,req_off_s:10,min_run_m:5,max_run_h:0,ex_en:1,ex_int_h:9,ex_run_m:5,disp_off_m:10,beep_start:1,beep_alarm:1,wifi_ssid:'',wifi_pass:'',pin:'1234',name:'GenAutoStart',detect:'AC',run_conf_s:10,off_conf_s:10,tries:3,retry_wait_s:20,dry_active:'CLOSED',ex_boot_m:10,vbat_cal:1,enc_rev:0,oled_flip:1,web_en:1,ap_pass:'generator'};
+const KEY='gas-proto-1';
+const mkGen=(name,make,hex,src)=>({name,make,hex,src,paired:true,t:{...MK[make].t}});
+const blank=()=>({gens:[],active:0,mode:'auto',cfg:{...CFG0},stats:{ok:0,fail:0,run_s:0,ex:0},log:[]});
+const fresh=()=>({gens:[mkGen('Shop Predator','pred','B49B3','clone'),mkGen('Barn WEN','wen','35BA7','clone')],active:0,mode:'auto',cfg:{...CFG0},stats:{ok:0,fail:0,run_s:0,ex:0},log:[]});
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.gens)||!S.cfg)S=fresh();
+const mig=d=>{if(d.cfg)for(const k in CFG0)if(d.cfg[k]==null)d.cfg[k]=CFG0[k];if(d.cfg&&d.cfg.off_conf_s==null)d.cfg.off_conf_s=10;if(d.cfg&&d.cfg.tries==null){const a=(d.gens[d.active||0]||{}).t||{};d.cfg.run_conf_s=a.run_conf_s||10;d.cfg.tries=a.start_tries||3;d.cfg.retry_wait_s=a.retry_wait_s||20}d.gens.forEach(g=>{if(g.t){delete g.t.run_conf_s;delete g.t.start_tries;delete g.t.retry_wait_s}});if(d.cfg&&d.cfg.buzzer!=null){d.cfg.beep_start=d.cfg.beep_alarm=d.cfg.buzzer;delete d.cfg.buzzer}if(d.cfg&&d.cfg.detect&&d.cfg.detect!=='BLIND')d.cfg.detect='AC';if(d.mode==='off')d.mode='manual';if(d.cfg&&!d.cfg.detect){const a=d.gens[d.active||0];d.cfg.detect=a&&a.t&&a.t.detect==='BLIND'?'BLIND':'AC'}d.gens.forEach(g=>{if(g.t)delete g.t.detect;const t=g.t||(g.t={...MK[g.make||'custom'].t});if(t.start_ms==null){t.start_ms=t.stop_ms=t.press_ms||500;delete t.press_ms}});return d};mig(S);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const R0=()=>({range:'m',hist:seedHist(),acc:{h:null,d:null},st:'IDLE',stT:0,tr:1,why:'',runT:0,offT:0,reqT:0,eng:false,confT:0,req:false,fail:false,vbat:12.8,nextEx:S.cfg.ex_int_h*3600,speed:1,un:false,gv:-1,wiz:null,fmsg:'',lastLog:-1,hz:0,engT:0,hzH:[],vset:12.8,vbH:[],chg:0,clk:0,unx:[],str:1,offAt:-1,nostop:false,offC:0});
+function seedHist(){
+ const h={hz:[],vb:[],rq:[]},d={hz:[],vb:[],rq:[]},rnd=(a)=>(Math.random()-.5)*a;
+ for(let i=0;i<96;i++){const run=(i>20&&i<26)||(i>70&&i<74),v=12.4+0.35*Math.sin(i/96*2*Math.PI)+(run?0.9:0);
+  const ask=(i>19&&i<25)||(i>69&&i<73);d.rq.push(ask?[1,1,1]:[0,0,0]);
+  d.hz.push(run?[59.1,60+rnd(.3),60.9]:[0,0,0]);d.vb.push([v-0.08,v,v+0.08])}
+ for(let i=0;i<60;i++){const run=i>40&&i<52,v=12.6+(run?0.7*(i-40)/12:0)+rnd(.05);
+  h.rq.push(i>39&&i<50?[1,1,1]:i===50?[0,.4,1]:[0,0,0]);
+  h.hz.push(run?[59.4,60+rnd(.3),60.7]:[0,0,0]);h.vb.push([v-0.05,v,v+0.05])}
+ return{h,d};
+}
+function histAdd(dt){
+ for(const r of ['h','d']){let a=R.acc[r];if(!a)a=R.acc[r]={t:0,hz:[1e9,0,-1e9,0],vb:[1e9,0,-1e9,0]};
+  a.t+=dt;if(!a.rq)a.rq=[1e9,0,-1e9,0];for(const [k,v] of [['hz',R.hz],['vb',R.vbat],['rq',R.req?1:0]]){const q=a[k];q[0]=Math.min(q[0],v);q[1]+=v*dt;q[2]=Math.max(q[2],v);q[3]+=dt}
+  if(a.t>=RG[r].sec){for(const k of ['hz','vb','rq']){const q=a[k],H=R.hist[r][k];H.push([+q[0].toFixed(2),+(q[1]/q[3]).toFixed(2),+q[2].toFixed(2)]);if(H.length>RG[r].n)H.shift()}R.acc[r]=null}}
+}
+let R=R0();
+const gen=()=>S.gens[S.active]||null;
+const tgen=()=>{if(R.tg==null||!S.gens[R.tg])R.tg=S.active;return S.gens[R.tg]||null};
+const rnd20=()=>{let n;do{n=Math.floor(Math.random()*1048576)}while(n===0||n===1048575);return n.toString(16).toUpperCase().padStart(5,'0')};
+const bits=h=>parseInt(h,16).toString(2).padStart(20,'0');
+const dur=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m '+(s%60)+'s';return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'};
+const now=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+function log(m){S.log.unshift({t:now(),m});if(S.log.length>200)S.log.length=200;save()}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2200)}
+const WHY={inv:'the inverter asked for power',test:'exercise run',you:'you started it',ext:'it was already running'};
+
+/* dialogs */
+function dlg(html,bind){$('#dbox').innerHTML=html;$('#dlg').style.display='flex';bind&&bind();const f=$('#dbox input');f&&f.focus()}
+function close(){$('#dlg').style.display='none'}
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')close()});
+function ask(o,ok){
+ dlg(`<p class="wh">${esc(o.title)}</p>${o.body?`<p class="hint" style="margin:0 0 12px">${o.body}</p>`:''}${o.input!=null?`<input id="dIn" style="width:100%;margin-bottom:6px" ${o.type?`type="${o.type}"`:''} value="${esc(o.input)}" placeholder="${esc(o.ph||'')}" autocomplete="off">`:''}${o.input2!=null?`<input id="dIn2" type="password" style="width:100%;margin-bottom:6px" value="${esc(o.input2)}" placeholder="${esc(o.ph2||'')}" autocomplete="off">`:''}${o.input3!=null?`<input id="dIn3" type="password" style="width:100%;margin-bottom:6px" value="${esc(o.input3)}" placeholder="${esc(o.ph3||'')}" autocomplete="off">`:''}${o.show?`<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="dShow" style="width:18px;height:18px;min-height:0"> Show what I typed</label>`:''}<p id="dErr" class="danger" style="font-size:13px;margin:0 0 8px;min-height:1em"></p><div class="r2"><button id="dNo">Cancel</button><button id="dOk" class="${o.danger?'go-b':'pri'}">${esc(o.ok||'OK')}</button></div>`,()=>{
+  $('#dNo').onclick=close;
+  const sh=$('#dShow');if(sh)sh.onchange=()=>['#dIn','#dIn2','#dIn3'].forEach(q=>{const f=$(q);if(f&&(f.type==='password'||f.dataset.pw)){f.dataset.pw=1;f.type=sh.checked?'text':'password'}});
+  const go=()=>{const v=$('#dIn')?$('#dIn').value:null,v2=$('#dIn2')?$('#dIn2').value:null,v3=$('#dIn3')?$('#dIn3').value:null;const err=ok(v,v2,v3);if(err){$('#dErr').textContent=err}else close()};
+  $('#dOk').onclick=go;$('#dbox').onkeydown=e=>{if(e.key==='Enter')go();if(e.key==='Escape')close()};
+  $('#dbox').oninput=()=>$('#dErr').textContent='';
+ })}
+function need(fn){if(R.un)return fn();ask({title:'Enter your PIN',body:'Changes need the PIN. The demo PIN is 1234.',input:'',type:'password',ph:'PIN',ok:'Unlock'},v=>{if(v!==S.cfg.pin)return 'That PIN is wrong. Try again.';R.un=true;render();setTimeout(fn,0)})}
+
+/* controller logic */
+function start(why){
+ if(!['IDLE','FAULT'].includes(R.st)){toast('It is already '+(R.st==='RUNNING'?'running':'starting'));return}
+ 
+ if(!gen()){toast('Add a generator first');return}
+ if(R.radioBad){toast('Radio module not found. The box cannot send Start.');return}
+ if(!gen().paired){toast('Connect '+gen().name+' first, under Generators');return}
+ Object.assign(R,{st:'STARTING',why,tr:1,stT:0,eng:false,confT:0,runT:0,offT:0,fmsg:''});
+ log(`Starting ${gen().name}: ${WHY[why]}`);if(S.cfg.beep_start)toast('Beep: starting the generator');render();
+}
+function stop(by){
+ if(R.st==='STARTING'||R.st==='RETRY'){R.st='IDLE';R.eng=false;log('Start cancelled');render();return}
+ if(R.st==='RUNNING'){R.st='STOPPING';R.stT=0;R.str=1;R.offAt=-1;log(`Stopping: ${by}`);render();return}
+ toast('It is already off');
+}
+function finish(){
+ log(`Stopped after ${dur(R.runT)}`);
+ if(R.why==='test'){S.stats.ex++;R.nextEx=S.cfg.ex_int_h*3600}
+ R.runT=0;R.st='IDLE';save();
+}
+function acUpdate(dt){
+ R.chg=Math.min(1,Math.max(0,R.chg+(R.eng&&!R.noleads||R.eng?dt/60:-dt/120)));
+ R.vbat=Math.round((R.vset+0.9*R.chg+(Math.random()-.5)*0.04)*(S.cfg.vbat_cal||1)*100)/100;
+ R.engT=R.eng?R.engT+dt:0;
+ if(!R.eng||R.noleads){R.hz=0;return}
+ const inv=gen()&&gen().make==='wen',ramp=Math.max(0,4-Math.max(R.engT,R.confT))*1.4,j=(Math.random()-.5)*(inv?0.1:1.2);
+ R.hz=Math.round((60-ramp+j)*10)/10;
+}
+const blindAC=()=>S.cfg.detect==='BLIND';
+const hzTxt=()=>blindAC()?'Not connected':R.hz>0?R.hz.toFixed(1)+' Hz':'None';
+function chart(H,lo,hi,gv,gl,lab,ticks,fmt){
+ const n=60,L=40,w=300,h=80,pw=w-L,y=v=>v<=0?h-4:h-4-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*(h-12);
+ ticks=ticks||[lo,(lo+hi)/2,hi];fmt=fmt||(v=>v);
+ const pts=H.slice(-n).map((v,i,a)=>`${(w-(a.length-1-i)*(pw/(n-1))).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${lab}, last 60 seconds" style="display:block">
+ <rect x="${L}" y="0" width="${pw}" height="${h}" rx="6" fill="var(--soft)"/>
+ ${ticks.map(v=>`<line x1="${L}" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-5}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${fmt(v)}</text>`).join('')}
+ ${gv!=null?`<line x1="${L}" x2="${w}" y1="${y(gv)}" y2="${y(gv)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`:''}
+ ${pts?`<polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>`:''}</svg><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:2px 0 0 13%"><span>60 s ago</span><span>now</span></div>`;
+}
+const RG={m:{n:60,lab:'60 s ago',sec:1},h:{n:60,lab:'1 h ago',sec:60},d:{n:96,lab:'24 h ago',sec:900}};
+function bchart(H,lo,hi,lab,ticks,fmt,r){
+ const n=RG[r].n,L=40,w=300,h=80,pw=w-L,y=v=>v<=0?h-4:h-4-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*(h-12),x=(i,a)=>(w-(a.length-1-i)*(pw/(n-1))).toFixed(1);
+ const a=H.slice(-n);
+ const band=a.length>1?`<polygon points="${a.map((p,i)=>x(i,a)+','+y(p[2]).toFixed(1)).join(' ')} ${a.map((p,i)=>x(i,a)+','+y(p[0]).toFixed(1)).reverse().join(' ')}" fill="var(--acc)" opacity=".18"/>`:'';
+ const line=a.length?`<polyline points="${a.map((p,i)=>x(i,a)+','+y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>`:'';
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${lab}, ${RG[r].lab.replace(' ago','')}" style="display:block"><rect x="${L}" y="0" width="${pw}" height="${h}" rx="6" fill="var(--soft)"/>
+ ${ticks.map(v=>`<line x1="${L}" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-5}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${fmt(v)}</text>`).join('')}${band}${line}</svg>
+ <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:2px 0 0 13%"><span>${RG[r].lab}</span>${a.length<2?'<span>Collecting, first point soon</span>':''}<span>now</span></div>`;
+}
+function rqchart(){
+ const r=R.range,n=RG[r].n,L=40,w=300,h=56,pw=w-L,y=v=>h-4-v*(h-12),
+  a=r==='m'?(R.rqH||[]).map(v=>v):((R.hist[r]||{}).rq||[]).map(p=>p[1]),x=i=>(w-(a.length-1-i)*(pw/(n-1)));
+ let d='';if(a.length){d=`M${x(0).toFixed(1)},${y(0)}`;a.forEach((v,i)=>{const x0=x(i)-(i?pw/(n-1):0);d+=` L${Math.max(L,x0).toFixed(1)},${y(v).toFixed(1)} L${x(i).toFixed(1)},${y(v).toFixed(1)}`});d+=` L${x(a.length-1).toFixed(1)},${y(0)} Z`}
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Inverter asking for power, ${RG[r].lab.replace(' ago','')}" style="display:block"><rect x="${L}" y="0" width="${pw}" height="${h}" rx="6" fill="var(--soft)"/>
+ <text x="${L-5}" y="${y(1)+4}" font-size="11" text-anchor="end" fill="var(--mute)">Asking</text><text x="${L-5}" y="${y(0)+4}" font-size="11" text-anchor="end" fill="var(--mute)">Not</text>
+ <line x1="${L}" x2="${w}" y1="${y(1)}" y2="${y(1)}" stroke="var(--line)"/><line x1="${L}" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>
+ ${d?`<path d="${d}" fill="var(--acc)" opacity=".35"/><path d="${d.replace(/ Z$/,'')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>`:''}</svg>
+ <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:2px 0 0 13%"><span>${RG[r].lab}</span>${a.length<2?'<span>Collecting, first point soon</span>':''}<span>now</span></div>${r==='m'?'':'<div style="font-size:12px;color:var(--mute);margin:2px 0 0 13%">Height shows how much of each '+(r==='h'?'minute':'15 minutes')+' it was asking.</div>'}`;
+}
+const spark=()=>R.range==='m'?chart(R.hzH,0,70,null,'','AC frequency',[0,20,40,60],v=>v+' Hz'):bchart(R.hist[R.range].hz,0,70,'AC frequency',[0,20,40,60],v=>v+' Hz',R.range);
+function batBlock(){
+ const H=R.vbH.length?R.vbH:[R.vbat],mn=Math.min(...H),mx=Math.max(...H),lo=Math.floor((mn-0.3)*2)/2,hi=Math.max(lo+1.5,Math.ceil((mx+0.3)*2)/2);
+ return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="color:var(--mute)">Battery</span><span style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${R.vbat.toFixed(2)} V</span></div>${chart(H,lo,hi,null,'','Battery voltage')}</div>`;
+}
+function acBlock(){
+ if(blindAC())return `<div class="kv"><span>Generator power sensed</span><span>Not connected</span></div>`;
+ const t=gen()&&gen().t,conf=R.st==='STARTING'&&R.hz>0&&t?`Confirming on, ${Math.min(S.cfg.run_conf_s,Math.floor(R.confT))} of ${S.cfg.run_conf_s} s`:R.hz<=0&&(R.st==='RUNNING'||R.st==='STOPPING')?`Confirming off, ${Math.min(S.cfg.off_conf_s,Math.floor(R.offC))} of ${S.cfg.off_conf_s} s`:R.hz>0?'Power present':'No power';
+ return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--mute)">Generator power sensed</span><span style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${hzTxt()}</span></div>
+ <div style="font-size:13px;color:var(--mute);margin:0 0 6px;text-align:end">${conf}</div>${spark()}</div>`;
+}
+function tick(dt){
+ if(!gen())return;
+ if(S.mode!=='auto'&&(R.st==='IDLE'||R.st==='FAULT')){R.reqT=0;return}
+ R.clk+=dt;
+ const c=S.cfg,t=gen().t,blind=c.detect==='BLIND',sensed=R.eng&&!R.noleads;
+ R.offC=sensed?0:R.offC+dt;
+ if(R.st==='IDLE'||R.st==='FAULT'){
+  if(R.st==='IDLE'&&S.mode==='auto'&&R.req&&gen().paired){R.reqT+=dt;if(R.reqT>=c.req_on_s){R.reqT=0;start('inv')}}else R.reqT=0;
+  if(c.ex_en&&R.st==='IDLE'){R.nextEx-=dt;if(R.nextEx<=0){R.nextEx=0;start('test')}}
+ }else if(R.st==='STARTING'){
+  R.stT+=dt;
+  if(!R.fail&&R.stT>=4)R.eng=true;
+  const pt=(t.start_press*t.start_ms+(t.start_press-1)*t.gap_ms)/1000;
+  if(blind){if(R.stT>=pt){R.st='RUNNING';R.runT=0;R.offT=0;S.stats.ok++;log('Start sent. Assumed running (no AC sense)');save()}}
+  else if(R.eng&&!R.noleads){R.confT+=dt;if(R.confT>=c.run_conf_s){R.st='RUNNING';R.runT=0;R.offT=0;S.stats.ok++;acUpdate(0);log(`Running, ${R.hz.toFixed(1)} Hz sensed`);save()}}
+  else if(R.stT>=t.start_wait_s){
+   if(R.tr<c.tries){log(`Didn't start (try ${R.tr} of ${c.tries})`);R.st='RETRY';R.stT=0}
+   else{S.stats.fail++;R.st='FAULT';R.fmsg=`It didn't start after ${c.tries} tries. If you heard it running, check the AC sense leads.`;log('Failed to start: gave up');save()}
+  }
+ }else if(R.st==='RETRY'){
+  R.stT+=dt;if(R.stT>=c.retry_wait_s){R.tr++;R.st='STARTING';R.stT=0;R.confT=0;log(`Start try ${R.tr} of ${c.tries}`)}
+ }else if(R.st==='RUNNING'){
+  R.runT+=dt;S.stats.run_s+=dt;
+  if(!blind&&!sensed&&R.offC>=c.off_conf_s){
+   log(`Stopped by itself after ${dur(R.runT)}`);R.runT=0;R.st='IDLE';R.unx=R.unx.filter(x=>R.clk-x<3600).concat(R.clk);
+   if(R.unx.length>=3){R.st='FAULT';R.fmsg='It stopped by itself 3 times in an hour. Check fuel, oil and the generator.';log('Stopped by itself 3 times in an hour: gave up');R.unx=[]}
+   else if(S.mode==='auto'&&R.req){log('Inverter still needs power: restarting');start('inv')}
+   save();render();return}
+  if(R.why==='test'&&S.mode==='auto'&&R.req){R.why='inv';R.offT=0;log('Exercise run became a normal run: the inverter asked for power')}
+  if(S.mode==='auto'&&R.why==='test'&&R.runT>=c.ex_run_m*60)stop('exercise run finished');
+  else if(S.mode==='auto'&&R.why==='inv'){
+   if(!R.req){R.offT+=dt;if(R.offT>=c.req_off_s&&R.runT>=c.min_run_m*60)stop('inverter no longer needs power')}else R.offT=0;
+  }
+  if(R.st==='RUNNING'&&c.max_run_h>0&&R.runT>=c.max_run_h*3600)stop('longest run time reached');
+ }else if(R.st==='STOPPING'){
+  R.stT+=dt;const sp=(t.stop_press*t.stop_ms+(t.stop_press-1)*t.gap_ms)/1000;
+  if(R.offAt<0&&R.stT>=sp)R.offAt=R.nostop||!R.eng?(R.eng?Infinity:R.stT):R.stT+2;
+  if(R.stT>=R.offAt&&R.offAt>=0)R.eng=false;
+  if(R.stT>=sp){
+   if(blind){finish();log('Stop sent. Assumed stopped (no AC sense)')}
+   else if(!sensed&&R.offC>=c.off_conf_s){finish()}
+   else if(!sensed){}
+   else if(R.stT>=sp+t.stop_wait_s){
+    if(R.str<c.tries){R.str++;R.stT=0;R.offAt=-1;log(`Still running: stop try ${R.str} of ${c.tries}`)}
+    else{R.st='FAULT';R.fmsg=`It didn't stop after ${c.tries} tries. The generator is still running.`;log('Failed to stop: gave up');save()}
+   }
+  }
+ }
+}
+
+/* views */
+function stateInfo(){
+ const g=gen(),c=S.cfg;
+ if(!g)return{p:'Not set up',pc:'',o:'',i:'ti-plus',h:'No generator yet',s:'Add your generator to get started.'};
+ const t=g.t;
+ switch(R.st){
+  case 'STARTING':return{p:'Starting',pc:'run',o:'go',i:'ti-loader-2',h:'Starting',s:`Try ${R.tr} of ${c.tries}: ${WHY[R.why]}`};
+  case 'RETRY':return{p:'Starting',pc:'run',o:'go',i:'ti-loader-2',h:"Didn't start yet",s:`Trying again in ${dur(c.retry_wait_s-R.stT)}`};
+  case 'RUNNING':{if(c.detect==='BLIND')return{p:'Started',pc:'run',o:'run',i:'ti-bolt',h:'Started (not confirmed)',s:`Start sent ${dur(R.runT)} ago. Without AC sense the box can't tell if it is really running.`};let s=WHY[R.why];s=s[0].toUpperCase()+s.slice(1);if(R.why==='test')s=`Exercise run, stops in ${dur(c.ex_run_m*60-R.runT)}`;else if(R.why==='inv'&&R.offT>0)s=`Inverter is done. Stopping in ${dur(Math.max(c.req_off_s-R.offT,c.min_run_m*60-R.runT))}`;else if(R.why==='you')s='You started it. Tap Stop when you are done.';return{p:'Running',pc:'run',o:'run',i:'ti-bolt',h:`Running for ${dur(R.runT)}`,s}}
+  case 'STOPPING':return{p:'Stopping',pc:'run',o:'go',i:'ti-loader-2',h:'Stopping',s:R.str>1?`Stop try ${R.str} of ${c.tries}: still running`:'Sent Stop. Waiting for power to go off'};
+  case 'FAULT':return{p:'Needs attention',pc:'bad',o:'bad',i:'ti-alert-triangle',h:'Needs attention',s:R.fmsg};
+  default:{let s=S.mode==='auto'?'Ready. Starts when the inverter asks for power.':'Ready. Starts only when you tap Start.';if(!g.paired)s='Not connected yet. Go to Generators to connect it.';else if(S.mode==='auto'&&R.req)s=`Inverter is asking for power. Starting in ${dur(c.req_on_s-R.reqT)}`;return{p:'Off',pc:'',o:'',i:'ti-power',h:'Generator is off',s}}
+ }
+}
+function hero(){const x=stateInfo();return `<div class="orb ${x.o}"><i class="ti ${x.i}" aria-hidden="true"></i></div><h2>${esc(x.h)}</h2><p>${esc(x.s)}</p>${gen()?'':`<button class="big pri" data-a="addhome" style="margin-top:14px">Add a generator</button>`}${R.st==='FAULT'&&S.cfg.beep_alarm&&!R.mute?`<p style="font-size:13px;color:var(--bad)"><i class="ti ti-volume" aria-hidden="true"></i> Alarm sounding every 15 s</p>`:''}${R.st==='FAULT'?`<button class="lnk" data-a="clear" style="margin-top:6px">Clear and try again later</button>`:''}`}
+function hv(){
+ const c=S.cfg;
+ return{
+  acs:blindAC()?'AC sense not connected':R.hz>0&&R.st==='STARTING'?`Confirming on, ${Math.min(c.run_conf_s,Math.floor(R.confT))} of ${c.run_conf_s} s`:R.hz<=0&&(R.st==='RUNNING'||R.st==='STOPPING')?`Confirming off, ${Math.min(c.off_conf_s,Math.floor(R.offC))} of ${c.off_conf_s} s`:'',
+  acv:hzTxt(),bats:'',batv:R.vbat.toFixed(1)+' V',
+  invs:R.req&&S.mode!=='auto'?'Ignored while set to Manually':'',invv:R.req?'Asking for power':'Not asking',
+  exs:!gen()?'Once a generator is added':S.mode==='manual'?'None while set to Manually':c.ex_en?(R.st==='IDLE'?'in '+dur(R.nextEx):'after this run'):'Exercise runs are off'};
+}
+function xcard(k,ic,title){
+ return `<div class="card" style="display:block"><div style="display:flex;align-items:center;gap:12px"><i class="ti ${ic} ic" aria-hidden="true"></i><span class="t"><div>${title}</div><div id="${k}s"></div></span><span id="${k}v" style="font-weight:700;font-variant-numeric:tabular-nums"></span></div><div id="${k}x" style="margin-top:10px"></div></div>`;
+}
+function homeCards(){
+ const c=S.cfg,radio=R.radioBad?`<div class="card" style="border-color:var(--bad)"><i class="ti ti-antenna-bars-off ic" aria-hidden="true" style="color:var(--bad)"></i><div class="t"><div style="color:var(--bad)">Radio module not found</div><div>The box can't send Start or Stop. Check the radio module and its antenna.</div></div></div>`:'';
+ return `${radio}${gen()?xcard('ac','ti-wave-sine','Generator power'):''}${xcard('bat','ti-battery-3','Battery')}
+ ${xcard('inv','ti-plug','Inverter')}
+ <div class="card"><i class="ti ti-calendar-repeat ic" aria-hidden="true"></i><div class="t"><div>Next exercise run</div><div id="exs"></div></div>${!gen()||S.mode==='manual'||R.st!=='IDLE'?'':c.ex_en?`<button class="lnk" data-a="exnow">Run now</button>`:`<a class="lnk" href="#prefs" style="text-decoration:none;display:flex;align-items:center">Turn on</a>`}</div>
+ ${gen()?`<a class="card btn" href="#gens" style="text-decoration:none;color:inherit"><i class="ti ti-engine ic" aria-hidden="true"></i><div class="t"><div>${esc(gen().name)}</div><div>${esc(MK[gen().make].label)}</div></div><span class="bdg">Change</span></a>`:''}`;
+}
+function updHome(){
+ const v=hv();for(const k in v){const e=document.getElementById(k);if(e){e.textContent=v[k];e.style.display=v[k]?'':'none'}}
+ const a=$('#acx'),b=$('#batx'),q=$('#invx');if(q)q.innerHTML=rqchart();
+ if(a){a.style.display=blindAC()?'none':'block';if(!blindAC())a.innerHTML=spark()}
+ if(b){const r=R.range,B=r==='m'?null:R.hist[r].vb,H=r==='m'?(R.vbH.length?R.vbH:[R.vbat]):(B.length?B.flatMap(p=>[p[0],p[2]]):[R.vbat]),mn=Math.min(...H),mx=Math.max(...H),lo=Math.floor((mn-0.3)*2)/2,hi=Math.max(lo+1.5,Math.ceil((mx+0.3)*2)/2),f=v=>v.toFixed(1)+' V';b.innerHTML=r==='m'?chart(H,lo,hi,null,'','Battery voltage',null,f):bchart(B,lo,hi,'Battery voltage',[lo,(lo+hi)/2,hi],f,r)}
+}
+function vHome(){
+ return `${S.cfg.ap_pass==='generator'&&S.cfg.web_en?`<div class="note bad" style="align-items:flex-start"><i class="ti ti-shield-exclamation" aria-hidden="true" style="margin-top:3px"></i><span style="flex:1">The box's own Wi-Fi still uses the default password. Anyone nearby could join it. <a href="#prefs">Change it in Settings</a>.</span></div>`:''}<div class="hero" id="hero">${hero()}</div>
+ ${gen()?`<div class="r2"><button class="big go-b" data-a="start">Start</button><button class="big" data-a="stop">Stop</button></div>`:''}
+ <p class="lab">When should it run?</p>
+ <div class="seg">${[['auto','Automatically'],['manual','Manually']].map(([k,l])=>`<button data-a="mode" data-v="${k}" class="${S.mode===k?'on':''}">${l}</button>`).join('')}</div>
+ <p class="hint">${{auto:'Starts when the inverter asks for power and stops when it no longer needs it. Exercise runs happen if they are on.',manual:'Starts and stops only when you tap Start or Stop. No automatic starts and no exercise runs.'}[S.mode]}</p>
+ <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:20px 0 6px"><p class="lab" style="margin:0">At a glance</p><div class="seg" id="rng" style="grid-template-columns:repeat(3,auto);font-size:13px">${[['m','Minute'],['h','Hour'],['d','Day']].map(([k,l])=>`<button data-a="rng" data-v="${k}" class="${R.range===k?'on':''}" style="min-height:34px;padding:0 12px;font-size:13px">${l}</button>`).join('')}</div></div><div id="hcards">${homeCards()}</div>`;
+}
+function vGens(){
+ if(R.wiz)return vWiz();
+ if(R.gv>=0&&S.gens[R.gv])return vGen(R.gv);
+ return `<p class="hint" style="margin:0 0 4px">Tap a generator to use it, test it or change it.</p>`+S.gens.map((g,i)=>`<button class="card btn" data-a="gopen" data-i="${i}"><i class="ti ${g.make==='custom'?'ti-antenna':'ti-engine'} ic" aria-hidden="true"></i><span class="t"><div>${esc(g.name)}</div><div>${esc(MK[g.make].label)}${g.paired?'':', not connected'}</div></span>${i===S.active?'<span class="bdg acc">In use</span>':!g.paired?'<span class="bdg bad">Set up</span>':'<i class="ti ti-chevron-right" aria-hidden="true"></i>'}</button>`).join('')
+ +(S.gens.length<4?`<button class="big" data-a="add" style="margin-top:14px"><i class="ti ti-plus" aria-hidden="true"></i> Add a generator</button>`:`<p class="hint" style="margin-top:14px">This box holds up to 4 generators. Delete one to add another.</p>`);
+}
+function vGen(i){
+ const g=S.gens[i],act=i===S.active;R.tg=i;
+ return `<button class="back" data-a="gback"><i class="ti ti-chevron-left" aria-hidden="true"></i> Generators</button>
+ <p class="wh" style="font-size:24px;margin-top:6px">${esc(g.name)}</p><p class="hint" style="margin:0 0 12px">${esc(MK[g.make].label)}</p>
+ <div class="kv"><span>Status</span><span>${act?'In use':'Not in use'}</span></div>
+ <div class="kv"><span>Connected</span><span>${g.paired?'Yes':'Not yet'}</span></div>
+ <div class="kv"><span>Start</span><span>${g.t.start_ms>=2000?'Press and hold':g.t.start_press===2?'Two presses':'One press'}</span></div><div class="kv"><span>Stop</span><span>${g.t.stop_ms>=2000?'Press and hold':g.t.stop_press===2?'Two presses':'One press'}</span></div><div class="kv"><span>Talks to it with</span><span style="text-align:end">${esc(SRC[g.src])}</span></div>
+ ${act?'':`<button class="big pri" data-a="use" data-i="${i}" style="margin-top:16px">Use this generator</button>`}
+ <p class="lab">Check it works</p>
+ <div class="r2"><button data-a="tstart" data-i="${i}">Send Start</button><button data-a="tstop" data-i="${i}">Send Stop</button></div>
+ <p class="hint">Sends one press, the same as your handheld remote.</p>
+ <p class="lab">Change it</p>
+ <div class="r2"><button data-a="recon" data-i="${i}">${g.src==='own'?'Connect again':'Teach remote again'}</button><button data-a="ren" data-i="${i}">Rename</button></div>
+ ${g.make!=='custom'?`<button class="lnk" data-a="newidg" data-i="${i}" style="margin-top:10px">${g.src==='own'?'Teach my remote instead':'No remote? Make a new remote ID'}</button>`:''}
+ <details id="gdet" ${R.topen?'open':''} style="margin-top:20px;border-top:1px solid var(--line);padding-top:12px"><summary style="cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center;gap:6px"><i class="ti ti-adjustments" aria-hidden="true"></i> Timing and remote code</summary>
+ ${R.un?'':'<div class="note"><i class="ti ti-lock" aria-hidden="true"></i><span style="flex:1">Unlock to change these.</span><button class="lnk" data-a="unlock">Unlock</button></div>'}
+ ${tim(g,!R.un||(act&&!['IDLE','FAULT'].includes(R.st))?'disabled':'')}
+ <p style="font-weight:700;margin:18px 0 0">Remote code</p><p class="hint" style="margin:0 0 6px">What this box sends. ${esc(SRC[g.src])}.</p>
+ <div class="mono" style="background:var(--soft);border-radius:8px;padding:10px">ID ${esc(g.hex)}<br>Start ${bits(g.hex)} ${MK[g.make].btn[0]}<br>Stop&nbsp; ${bits(g.hex)} ${MK[g.make].btn[1]}<br>${MK[g.make].short}/${MK[g.make].long} µs · 24-bit EV1527</div>
+ </details>
+ ${act?'<p class="hint">To delete this one, use another generator first.</p>':`<button class="lnk danger" data-a="del" data-i="${i}" style="margin-top:12px">Delete this generator</button>`}`;
+}
+function vWiz(){
+ const w=R.wiz,mk=MK[w.make||'pred'],n=w.step==='make'?1:['connect','sending','didc','fail','teach','how','howstop'].includes(w.step)?2:3;
+ const head=`<div class="dots">${[1,2,3].map(k=>`<span class="${k<=n?'on':''}"></span>`).join('')}</div>`;
+ const foot=`<button class="lnk" data-a="wcancel" style="margin-top:16px;color:var(--mute)">Cancel</button>`;
+ let b='';
+ switch(w.step){
+ case 'make':b=`<p class="wh">What generator is it?</p><p class="hint" style="margin:0 0 8px">Pick the make. Its settings are filled in for you.</p>`+[['pred','Copies your Predator remote'],['wen','Copies your WEN remote'],['custom','Copies the remote that starts it']].map(([k,s])=>`<button class="card btn" data-a="wmake" data-v="${k}"><i class="ti ${k==='custom'?'ti-antenna':'ti-engine'} ic" aria-hidden="true"></i><span class="t"><div>${k==='custom'?'Something else':MK[k].label}</div><div>${s}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>`).join('');break;
+ case 'connect':b=`<p class="wh">Connect to your ${esc(mk.label)}</p><p class="hint" style="margin:0 0 6px">Do this once, standing near the generator.</p><div class="step"><b>1</b><span>${esc(mk.pair)}</span></div><div class="step"><b>2</b><span>${esc(mk.tap)}</span></div><button class="big go-b" data-a="wsend" style="margin-top:14px">Connect</button>`;break;
+ case 'sending':b=`<div class="hero"><div class="orb go"><i class="ti ti-loader-2" aria-hidden="true"></i></div><h2>Connecting</h2><p>Sending the pairing signal</p></div>`;break;
+ case 'didc':b=`<p class="wh">Did it connect?</p><p class="hint" style="margin:0 0 14px">${w.make==='pred'?"The generator's light should stop flashing.":'The generator should beep or its light should change.'}</p><div class="r2"><button class="big pri" data-a="wyes">Yes</button><button class="big" data-a="wno">No</button></div>`;break;
+ case 'fail':b=`<p class="wh">No luck?</p><p class="hint" style="margin:0 0 14px">Try once more, holding the switch until the light flashes before tapping Connect. If it still won't connect, teach the box your handheld remote instead.</p><button class="big pri" data-a="wretry">Try again</button><button class="big" data-a="wclone" style="margin-top:8px">Use my remote instead</button>`;break;
+ case 'newid':b=`<p class="wh">Make a new remote ID?</p><div class="note bad" style="align-items:flex-start;margin-top:10px"><i class="ti ti-alert-triangle" aria-hidden="true" style="margin-top:3px"></i><span>${{pred:'Your Predator keeps only one remote. Pairing a new ID makes it forget your handheld fob, so the fob will stop working.',wen:'Your WEN may forget its handheld remote when a new ID is paired.'}[w.make]||''}</span></div><p class="hint" style="margin:0 0 14px">Use this only if you have no remote, or it is lost or broken. The box then becomes the generator's only remote.</p><button class="big go-b" data-a="wnewgo">Make a new ID and connect</button><button class="big" data-a="wretry2" style="margin-top:8px">Teach my remote instead</button>`;break;
+ case 'teach':{const L=w.learn,lab=k=>L[k]===0?'Waiting':L[k]===1?'Once more':'Got it',col=k=>L[k]===2?'var(--accInk)':'var(--mute)';
+  const which=L.s<2?'Start':'Stop',cnt=L.s<2?L.s:L.p;
+  b=`<p class="wh">Teach me your remote</p><p class="hint" style="margin:0 0 6px">Hold your remote about a foot from this box. Each button is heard twice to make sure.</p>
+  <div class="card"><i class="ti ti-player-play ic" aria-hidden="true"></i><span class="t"><div>Start button</div></span><span style="color:${col('s')};font-weight:500">${lab('s')}</span></div>
+  <div class="card"><i class="ti ti-player-stop ic" aria-hidden="true"></i><span class="t"><div>Stop button</div></span><span style="color:${col('p')};font-weight:500">${lab('p')}</span></div>
+  ${w.make!=='custom'&&!w.listening&&L.s===0?'<button class="lnk" data-a="wnewid" style="margin-top:8px">No remote? Make a new one</button>':''}
+  ${w.listening?`<div class="note" style="margin-top:12px"><i class="ti ti-ear" aria-hidden="true"></i>Listening. Press and hold your remote's ${which} button.</div>`:L.p<2?`<button class="big go-b" data-a="wlisten" style="margin-top:14px">${cnt?'Listen again for '+which:'Listen for '+which}</button>`:`<button class="big pri" data-a="wtaught" style="margin-top:14px">Next</button>`}`;break}
+ case 'how':case 'howstop':{const st=w.step==='how';b=`<p class="wh">How do you ${st?'start':'stop'} it with your remote?</p><p class="hint" style="margin:0 0 8px">The box will press the button the same way.</p>`+[['one','One press',st?'Press Start once':'Press Stop once'],['two','Two presses',st?'Press Start twice, like a Predator':'Press Stop twice'],['hold','Press and hold','Hold the button for a few seconds']].map(([k,t,s])=>`<button class="card btn" data-a="whow" data-v="${k}"><i class="ti ${k==='one'?'ti-hand-finger':k==='two'?'ti-repeat':'ti-hand-stop'} ic" aria-hidden="true"></i><span class="t"><div>${t}</div><div>${s}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>`).join('');break}
+ case 'test':b=`<p class="wh">Let's test it</p><p class="hint" style="margin:0 0 14px">Tap Start and listen for the engine. ${w.make==='custom'?`The box will ${{one:'press Start once',two:'press Start twice',hold:'hold Start for 3 seconds'}[w.sp||'one']}. `:''}It will be stopped again right after.</p><button class="big go-b" data-a="wtest">Start the generator</button><button class="lnk" data-a="wskip" style="margin-top:8px">Skip the test</button>`;break;
+ case 'testing':b=`<div class="hero"><div class="orb go"><i class="ti ti-loader-2" aria-hidden="true"></i></div><h2>Sending Start</h2><p>${w.make==='custom'?{one:'1 press',two:'2 presses',hold:'Holding for 3 seconds'}[w.sp||'one']+'. ':''}Listen for the engine</p></div>`;break;
+ case 'didstart':b=`<p class="wh">Did it start?</p><div class="r2" style="margin-top:14px"><button class="big pri" data-a="wsyes">Yes</button><button class="big" data-a="wsno">No</button></div>`;break;
+ case 'noac':b=`<div class="note bad" style="align-items:flex-start"><i class="ti ti-plug-connected-x" aria-hidden="true" style="margin-top:3px"></i><span>The generator started, but the box didn't sense its power.</span></div><p class="wh">Are the AC sense leads connected?</p><p class="hint" style="margin:0 0 14px">Without them the box can't tell if a start worked, so it can't retry or warn you. Check the leads and the AC sense fuse, then test again.</p><button class="big pri" data-a="wtest">I checked the wiring, test again</button><button class="big" data-a="wblind" style="margin-top:8px">Use without AC sense</button>`;break;
+ case 'nostart':b=`<p class="wh">It didn't start</p><p class="hint" style="margin:0 0 14px">Check the generator has fuel and its switch is on, then try again.${w.make==='custom'&&w.sp!=='hold'?` Some generators need ${w.sp==='two'?'only one press':'two presses'} of Start.`:''}</p>${w.make==='custom'&&w.sp!=='hold'?`<button class="big go-b" data-a="wpress" style="margin-bottom:8px">Try with ${w.sp==='two'?'one press':'two presses'}</button>`:''}<button class="big pri" data-a="wtest">Try again</button><button class="big" data-a="wback2" style="margin-top:8px">${w.make==='custom'||w.src!=='own'?'Teach the remote again':'Connect again'}</button>`;break;
+ case 'stopping':b=`<div class="hero"><div class="orb go"><i class="ti ti-loader-2" aria-hidden="true"></i></div><h2>Stopping it</h2><p>${w.make==='custom'?{one:'1 press',two:'2 presses',hold:'Holding Stop for 3 seconds'}[w.pp||'one']+'. ':''}Sending Stop</p></div>`;break;
+ case 'name':b=`<div class="hero" style="padding-bottom:8px"><div class="orb run"><i class="ti ti-check" aria-hidden="true"></i></div><h2>All set</h2><p>Give it a name you'll recognize.</p></div><input id="wName" style="width:100%" value="${esc(w.name)}" maxlength="20"><label class="sw" style="cursor:pointer"><span>Use this generator now</span><input type="checkbox" id="wUse" ${w.use?'checked':''} style="width:22px;height:22px"></label><button class="big pri" data-a="wdone">Done</button>`;break;
+ }
+ return head+b+(['sending','testing','stopping','name'].includes(w.step)?'':foot);
+}
+function vPrefs(){
+ const c=S.cfg,dis=R.un?'':'disabled',sel=(k,l,h,o)=>`<div style="border-top:1px solid var(--line);padding:12px 0 4px"><label for="s_${k}" style="display:block;font-weight:500">${l}</label><div style="font-size:13px;color:var(--mute);margin-bottom:8px">${h}</div><select id="s_${k}" data-k2="${k}" ${dis} style="width:100%;min-height:44px">${o.map(([v,t])=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></div>`,inp=(k,mn,mx)=>`<input type="number" inputmode="numeric" data-k="${k}" min="${mn}" max="${mx}" value="${c[k]}" ${dis} aria-label="${k}">`;
+ return (R.un?'':`<div class="note"><i class="ti ti-lock" aria-hidden="true"></i><span style="flex:1">Locked. Unlock to change settings.</span><button class="lnk" data-a="unlock">Unlock</button></div>`)+
+ `<h3 class="sh first">Running automatically</h3>
+ <p class="sen">Start when the inverter has asked for power for ${inp('req_on_s',1,600)} seconds.</p>
+ <p class="sen">Stop when it hasn't asked for ${inp('req_off_s',1,600)} seconds,</p>
+ <p class="sen">but once started, run at least ${inp('min_run_m',0,240)} minutes.</p>
+ <p class="sen">Never run longer than ${inp('max_run_h',0,48)} hours.</p><p class="hint" style="margin:0">0 means no limit.</p>
+ <h3 class="sh">Start and stop checks</h3>
+ <p class="sen">Count it as running once power has been on for ${inp('run_conf_s',1,60)} seconds.</p>
+ <p class="sen">Count it as stopped once power has been off for ${inp('off_conf_s',1,60)} seconds.</p><p class="hint" style="margin:0">These stop a brief sputter or dropout from fooling the box.</p>
+ <p class="sen">Try ${inp('tries',1,6)} times before asking for help.</p><p class="hint" style="margin:0">Used for both starting and stopping.</p>
+ <p class="sen">Rest ${inp('retry_wait_s',5,600)} seconds between start tries.</p>
+ <h3 class="sh">Exercise runs</h3>
+ <div class="sw"><span>Run it regularly to keep it healthy<br><span style="font-size:13px;color:var(--mute)">Only when set to Automatically</span></span><button class="tog ${c.ex_en?'on':''}" data-a="tog" data-k="ex_en" aria-label="Exercise runs" ${dis}></button></div>
+ ${c.ex_en?`<p class="sen">Every ${inp('ex_int_h',1,720)} hours, for ${inp('ex_run_m',1,60)} minutes.</p><p class="sen">After the box restarts, run one after ${inp('ex_boot_m',0,120)} minutes.</p><p class="hint" style="margin:0">0 means wait the full interval instead.</p>`:''}
+ <h3 class="sh">This box</h3>
+ ${sel('dry_active','Inverter signal','How the inverter\'s dry contact asks for the generator.',[['CLOSED','Contact closed means start'],['OPEN','Contact open means start']])}
+ <button class="card btn" data-a="wifi"><i class="ti ti-wifi ic" aria-hidden="true"></i><span class="t"><div>Home Wi-Fi</div><div>${c.wifi_ssid?esc(c.wifi_ssid):'Not set. The box makes its own network.'}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <button class="card btn" data-a="apw"><i class="ti ti-router ic" aria-hidden="true"></i><span class="t"><div>Box Wi-Fi password</div><div>${c.ap_pass==='generator'?'Still the default. Change it.':'Changed'}</div></span>${c.ap_pass==='generator'?'<span class="bdg bad">Default</span>':''}<i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <button class="card btn" data-a="pin"><i class="ti ti-lock ic" aria-hidden="true"></i><span class="t"><div>PIN</div><div>Needed to make changes from the web page</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <button class="card btn" data-a="bname"><i class="ti ti-tag ic" aria-hidden="true"></i><span class="t"><div>Name of this box</div><div>${esc(c.name)}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <div style="border-top:1px solid var(--line);margin-top:8px;padding:12px 0 4px"><label for="acsel" style="display:block;font-weight:500">AC sense leads</label><div style="font-size:13px;color:var(--mute);margin-bottom:8px">How the box knows the generator is running.</div><select id="acsel" data-k2="detect" ${dis} style="width:100%;min-height:44px"><option value="AC" ${S.cfg.detect!=='BLIND'?'selected':''}>Connected (recommended)</option><option value="BLIND" ${S.cfg.detect==='BLIND'?'selected':''}>Not connected</option></select></div>
+ ${S.cfg.detect==='BLIND'?'<div class="note bad" style="align-items:flex-start"><i class="ti ti-alert-triangle" aria-hidden="true" style="margin-top:3px"></i><span>The box can\'t tell if the generator started, stalled or stopped. It assumes each Start and Stop worked, so it won\'t retry a failed start or warn you. Connect the AC sense leads when you can.</span></div>':''}
+ <div style="border-top:1px solid var(--line);padding:12px 0 4px"><label style="display:block;font-weight:500">Battery reading</label><div style="font-size:13px;color:var(--mute);margin-bottom:8px">If it differs from your meter, adjust: 1.000 = no change, 1.010 reads 1% higher.</div><input type="number" step="0.002" min="0.8" max="1.2" data-k="vbat_cal" data-dec="3" value="${c.vbat_cal.toFixed(3)}" ${dis} style="width:120px" aria-label="Battery reading adjustment"></div>
+ <p class="sen" style="margin-top:8px">Turn the screen off after ${inp('disp_off_m',0,120)} minutes.</p><p class="hint" style="margin:0">0 keeps it on.</p>
+ ${sel('enc_rev','Knob direction','Swap if turning the knob moves the wrong way.',[[0,'Normal'],[1,'Reversed']])}
+ ${sel('oled_flip','Screen upside down','On for the current lid, where the screen is fitted pins toward the bottom.',[[1,'On'],[0,'Off']])}
+ ${sel('web_en','Wi-Fi and this web page','Off saves a little power, but then only the box\'s own screen works.',[[1,'On'],[0,'Off']])}
+ <h3 class="sh">Sound</h3>
+ <div class="sw"><span>Beep before each start<br><span style="font-size:13px;color:var(--mute)">A short beep when the box starts pressing Start, so anyone nearby knows the generator is about to crank.</span></span><button class="tog ${c.beep_start?'on':''}" data-a="tog" data-k="beep_start" aria-label="Beep before each start" ${dis}></button></div>
+ <div class="sw"><span>Alarm when it needs attention<br><span style="font-size:13px;color:var(--mute)">Sounds every 15 seconds after a failed start or a stop that didn't work, until someone clears it.</span></span><button class="tog ${c.beep_alarm?'on':''}" data-a="tog" data-k="beep_alarm" aria-label="Alarm when it needs attention" ${dis}></button></div>
+ ${boxTools()}`;
+}
+function vHist(){
+ const s=S.stats;
+ return `<div class="tiles"><div class="tile"><div>Good starts</div><div>${s.ok}</div></div><div class="tile"><div>Failed starts</div><div>${s.fail}</div></div><div class="tile"><div>Hours run</div><div>${(s.run_s/3600).toFixed(1)}</div></div><div class="tile"><div>Exercise runs</div><div>${s.ex}</div></div></div>
+ <p class="lab">What happened</p>`+(S.log.length?`<div class="log">${S.log.map(l=>`<div><span>${esc(l.t)}</span>${esc(l.m)}</div>`).join('')}</div>`:`<p class="hint">Nothing yet. Start the generator or turn on the inverter in the test controls.</p>`);
+}
+function live(){return `<div class="kv"><span>Inverter signal</span><span>${R.req?'Asking for power':'Off'}</span></div>${acBlock()}${batBlock()}<div class="kv"><span>Radio</span><span>CC1101 found, 433.92 MHz</span></div>`}
+const TG=[
+ ['Pressing the remote','How the box presses the buttons, like a finger on the handheld remote.',[
+  ['start_press','Start presses','Presses in a row to start it.','',1,5,1],
+  ['start_ms','Start press length','How long each Start press is held.','s',0.1,5,1000],
+  ['stop_press','Stop presses','Presses in a row to stop it.','',1,5,1],
+  ['stop_ms','Stop press length','How long each Stop press is held.','s',0.1,5,1000],
+  ['gap_ms','Pause between presses','Time between two presses in a row.','s',0.2,5,1000]]],
+ ['How long it takes','The longest the box waits for this generator. It moves on as soon as power comes on or goes off.',[
+  ['start_wait_s','Wait for it to start','How long to wait for power after pressing Start before calling it a failed try.','s',5,300,1],
+  ['stop_wait_s','Wait for it to stop','How long to wait for power to go off after pressing Stop before trying again. Allow for any cool-down.','s',5,600,1]]]
+];
+function tim(g,dis){
+ if(!g)return '<p class="lab">Generator timing</p><p class="hint">No generators yet. Add one under Generators.</p>';
+ const D=MK[g.make].t,chg=Object.keys(D).filter(k=>g.t[k]!==D[k]).length;
+ const row=([k,l,h,u,mn,mx,sc])=>{const v=g.t[k]/sc,dv=D[k]/sc,ch=g.t[k]!==D[k];
+  return `<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><div style="flex:1"><div style="font-weight:500">${l}${ch?' <span class="bdg acc">Changed</span>':''}</div><div style="font-size:13px;color:var(--mute);line-height:1.4">${h} Default ${dv}${u?'&nbsp;'+u:''}.</div></div><div style="display:flex;align-items:center;gap:6px;flex:none"><input type="number" data-tk="${k}" data-sc="${sc}" min="${mn}" max="${mx}" step="${sc>1?0.1:1}" value="${v}" ${dis} style="width:76px;text-align:center" aria-label="${l}"><span style="width:12px;color:var(--mute);font-size:14px">${u}</span></div></div>`};
+ const n=S.gens.length,act=R.tg===S.active;
+ return `
+ <div style="background:var(--soft);border-radius:12px;padding:12px 14px">
+  <div style="font-size:14px;color:var(--mute)">${chg?chg+' changed from default':'All at default'}</div>
+  <p style="font-size:14px;margin:8px 0 0;line-height:1.45">These are already set for a ${esc(MK[g.make].label)}. Change them only if starting or stopping doesn't work right. Only this generator is affected.</p>
+ </div>
+ ${dis&&R.un?'<div class="note bad" style="margin-top:10px"><i class="ti ti-player-stop" aria-hidden="true"></i>Stop the generator to change its timing.</div>':''}
+ ${TG.map(([t,h,rows])=>`<p style="font-weight:700;margin:18px 0 0">${t}</p><p class="hint" style="margin:0 0 2px">${h}</p>${rows.map(row).join('')}`).join('')}
+ ${dis||!chg?'':`<button class="big" data-a="tdef" style="margin-top:14px">Put back ${esc(MK[g.make].label)} defaults</button>`}
+`;
+}
+function boxTools(){
+ return ` <h3 class="sh">Backup and restore</h3>
+ <div class="r2"><button data-a="bkdl"><i class="ti ti-download" aria-hidden="true"></i> Backup</button><button data-a="bkfile"><i class="ti ti-upload" aria-hidden="true"></i> Restore</button></div>
+ <p class="hint">Backup saves your generators (with their remote codes), settings, Wi-Fi, PIN and history to one file. Restore puts all of it back, replacing what is on this box. Works with 1.0.0 backups too. Keep the file private: it holds your Wi-Fi password and PIN.</p>
+ <input type="file" id="bkf" accept=".json,application/json" hidden>
+ <div id="bk"></div>
+ <h3 class="sh">Reset</h3>
+ <button class="card btn" data-a="rst" data-v="hist"><i class="ti ti-history ic" aria-hidden="true"></i><span class="t"><div>Clear history</div><div>Clears the start counts, hours and event list. Nothing else changes.</div></span></button>
+ <button class="card btn" data-a="rst" data-v="set"><i class="ti ti-adjustments ic" aria-hidden="true"></i><span class="t"><div>Reset settings</div><div>Run times, retries, exercise runs, inverter signal, AC sense leads, battery reading, box name, screen, knob and sound back to default. Home Wi-Fi is cleared, the box's Wi-Fi password goes back to generator and the PIN to 1234. Keeps your generators and history.</div></span></button>
+ <button class="card btn" data-a="rst" data-v="all"><i class="ti ti-trash ic danger" aria-hidden="true"></i><span class="t"><div class="danger">Factory reset</div><div>Back to how it shipped: no generators or remote codes, default settings, Wi-Fi cleared, PIN 1234, history cleared.</div></span></button>`;
+}
+
+const route=()=>{const h=location.hash.slice(1);return ['home','gens','prefs','history'].includes(h)?h:'home'};
+function render(){
+ const r=route(),V={home:vHome,gens:vGens,prefs:vPrefs,history:vHist};
+ $('#view').innerHTML=V[r]();
+ document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));
+ head();R.lastLog=S.log.length;if(r==='home')updHome();
+}
+function head(){const x=stateInfo();const p=$('#pill');p.textContent=x.p;p.className='pill '+x.pc;$('#bname').textContent=S.cfg.name;$('#lockb').innerHTML=R.un?'<i class="ti ti-lock-open" aria-hidden="true"></i> Lock':'<i class="ti ti-lock" aria-hidden="true"></i> Unlock'}
+function liveUpdate(){
+ head();const r=route();
+ if(r==='home'){const h=$('#hero');if(h)h.innerHTML=hero();updHome()}
+ if(r==='prefs'&&$('#live'))$('#live').innerHTML=live();
+ if(r==='history'&&R.lastLog!==S.log.length)render();
+ const g=gen();$('#sSt').innerHTML=`State <b>${R.st.toLowerCase()}</b> · in it ${dur(R.st==='RUNNING'?R.runT:R.stT)}<br>Using <b>${g?esc(g.name):'no generator'}</b> · mode <b>${{auto:'Automatically',manual:'Manually'}[S.mode]}</b><br>Next exercise run <b>${S.cfg.ex_en?dur(R.nextEx):'off'}</b><br>Engine really <b>${R.eng?'running':'off'}</b> · box senses power <b>${S.cfg.detect==='BLIND'?'not connected':R.eng&&!R.noleads?'yes':'no'}</b>`;
+}
+
+/* wizard helpers */
+function press(g,w){if(g.make!=='custom'||!w.sp)return;g.t.start_press=w.sp==='two'?2:1;g.t.stop_press=w.pp==='two'?2:1;g.t.start_ms=w.sp==='hold'?3000:500;g.t.stop_ms=w.pp==='hold'?3000:500}
+function wiz(o){R.wiz={...R.wiz,...o};render()}
+function later(step,ms,next){const w=R.wiz;wiz({step});setTimeout(()=>{if(R.wiz===w||R.wiz&&R.wiz.step===step)wiz(next)},ms)}
+function wizFinish(){
+ const w=R.wiz;
+ if(w.gi!=null){const g=S.gens[w.gi];g.paired=true;g.src=w.src;if(w.newhex)g.hex=w.newhex;press(g,w);log(`${g.name} connected again`);save();R.wiz=null;R.gv=w.gi;render();toast('Connected');return}
+ const name=($('#wName').value||'').trim()||'Generator',use=$('#wUse').checked;
+ const g=mkGen(name.slice(0,20),w.make,w.hex,w.src);press(g,w);S.gens.push(g);
+ if(S.gens.length===1||use&&['IDLE','FAULT'].includes(R.st)){S.active=S.gens.length-1;if(R.st==='FAULT')R.st='IDLE'}
+ log(`Added ${g.name} (${MK[g.make].label})`);save();R.wiz=null;R.gv=-1;render();toast(`${g.name} added`);
+}
+
+/* actions */
+const A={
+ start:()=>need(()=>start('you')),
+ stop:()=>need(()=>stop('you tapped Stop')),
+ mode:e=>need(()=>{const v=e.dataset.v;if(v===S.mode)return;S.mode=v;log('Mode: '+{auto:'Automatically',manual:'Manually'}[v]);save();render();if(v==='manual'&&R.st==='RUNNING')toast('It keeps running until you tap Stop')}),
+ clear:()=>need(()=>{R.fmsg='';R.mute=false;log('Fault cleared');if(R.eng&&!R.noleads&&S.cfg.detect!=='BLIND'){R.st='RUNNING';R.why='ext';R.runT=0;log('Generator is still running. Tap Stop to try again')}else R.st='IDLE';render()}),
+ rng:e=>{R.range=e.dataset.v;document.querySelectorAll('#rng button').forEach(b=>b.classList.toggle('on',b.dataset.v===R.range));updHome()},
+ exnow:()=>need(()=>start('test')),
+ unlock:()=>need(()=>{}),
+ gopen:e=>{R.gv=+e.dataset.i;R.topen=false;render()},
+ gback:()=>{R.gv=-1;render()},
+ use:e=>need(()=>{if(!['IDLE','FAULT'].includes(R.st)){toast('Stop the generator first');return}const i=+e.dataset.i;S.active=i;if(R.st==='FAULT')R.st='IDLE';log(`Now using ${S.gens[i].name}`);save();render();toast(`Using ${S.gens[i].name}`)}),
+ tstart:e=>need(()=>{const g=S.gens[+e.dataset.i];log(`Test: Start sent to ${g.name}`);toast('Start sent')}),
+ tstop:e=>need(()=>{const g=S.gens[+e.dataset.i];log(`Test: Stop sent to ${g.name}`);toast('Stop sent')}),
+ ren:e=>need(()=>{const i=+e.dataset.i;ask({title:'Rename',input:S.gens[i].name,ok:'Save'},v=>{v=(v||'').trim();if(!v)return 'Enter a name.';S.gens[i].name=v.slice(0,20);save();render()})}),
+ del:e=>need(()=>{const i=+e.dataset.i,g=S.gens[i];ask({title:`Delete ${g.name}?`,body:'Its remote connection is removed from this box. Your generator and handheld remote are not affected.',ok:'Delete',danger:1},()=>{S.gens.splice(i,1);R.tg=null;if(S.active>i)S.active--;log(`Deleted ${g.name}`);save();R.gv=-1;render();toast('Deleted')})}),
+ recon:e=>need(()=>{const i=+e.dataset.i,g=S.gens[i];R.wiz={gi:i,make:g.make,src:g.src,learn:{s:0,p:0},step:g.src==='own'?'connect':'teach'};render()}),
+ newidg:e=>need(()=>{const i=+e.dataset.i,g=S.gens[i];R.wiz=g.src==='own'?{gi:i,make:g.make,src:'clone',learn:{s:0,p:0},step:'teach',newhex:rnd20()}:{gi:i,make:g.make,src:g.src,learn:{s:0,p:0},step:'newid'};render()}),
+ addhome:()=>need(()=>{R.wiz={step:'make',learn:{s:0,p:0},use:true};location.hash='#gens';render()}),
+ add:()=>need(()=>{if(!['IDLE','FAULT'].includes(R.st)){toast('Stop the generator first');return}R.wiz={step:'make',learn:{s:0,p:0},use:true};render()}),
+ wcancel:()=>{const gi=R.wiz.gi;R.wiz=null;R.gv=gi!=null?gi:-1;render()},
+ wmake:e=>{const m=e.dataset.v;wiz({make:m,src:m==='custom'?'learned':'clone',hex:rnd20(),step:'teach',name:m==='pred'?'My Predator':m==='wen'?'My WEN':'My generator'})},
+ wnewid:()=>wiz({step:'newid'}),
+ wnewgo:()=>wiz({src:'own',step:'connect',newhex:R.wiz.gi!=null?rnd20():null}),
+ wsend:()=>{if(R.wiz.gi!=null&&R.wiz.src==='own')R.wiz.newhex=null;later('sending',R.wiz.make==='pred'?2500:1200,{step:'didc'})},
+ wyes:()=>wiz({step:'test'}),
+ wno:()=>wiz({step:'fail'}),
+ wretry:()=>wiz({step:'connect'}),
+ wclone:()=>wiz({step:'teach',src:'clone',learn:{s:0,p:0},hex:rnd20(),newhex:R.wiz.gi!=null?rnd20():null}),
+ wretry2:()=>wiz({step:'teach',src:R.wiz.make==='custom'?'learned':'clone',learn:{s:0,p:0}}),
+ wlisten:()=>{const w=R.wiz;w.listening=true;render();setTimeout(()=>{if(R.wiz!==w)return;w.listening=false;if(w.learn.s<2)w.learn.s++;else w.learn.p++;render()},1500)},
+ wtaught:()=>wiz(R.wiz.make==='custom'?{step:'how'}:{step:'test'}),
+ whow:e=>{const v=e.dataset.v;wiz(R.wiz.step==='how'?{sp:v,step:'howstop'}:{pp:v,step:'test'})},
+ wpress:()=>wiz({sp:R.wiz.sp==='two'?'one':'two',step:'test'}),
+ wtest:()=>later('testing',2000,{step:'didstart'}),
+ wsyes:()=>{if(S.cfg.detect!=='BLIND'&&R.noleads){wiz({step:'noac'});return}wiz({step:'stopping'});const w=R.wiz;setTimeout(()=>{if(R.wiz!==w)return;w.gi!=null?wizFinish():wiz({step:'name'})},1500)},
+ wblind:()=>{S.cfg.detect='BLIND';log('AC sense leads: not connected (set during setup)');save();toast('Set to no AC sense');R.wiz.step='stopping';render();const w=R.wiz;setTimeout(()=>{if(R.wiz!==w)return;w.gi!=null?wizFinish():wiz({step:'name'})},1500)},
+ wsno:()=>wiz({step:'nostart'}),
+ wback2:()=>wiz(R.wiz.make==='custom'||R.wiz.src!=='own'?{step:'teach',learn:{s:0,p:0}}:{step:'connect'}),
+ wskip:()=>R.wiz.gi!=null?wizFinish():wiz({step:'name'}),
+ wdone:()=>wizFinish(),
+ tog:e=>need(()=>{const k=e.dataset.k;S.cfg[k]=S.cfg[k]?0:1;if(k==='ex_en'&&S.cfg.ex_en)R.nextEx=S.cfg.ex_int_h*3600;save();render();toast('Saved')}),
+ apw:()=>need(()=>ask({title:'Box Wi-Fi password',body:'For joining the box\'s own network, GenAutoStart. At least 8 characters.',input:'',type:'password',ph:'New password',input2:'',ph2:'Type it again',show:1,ok:'Save'},(v,v2)=>{if((v||'').length<8)return 'Use at least 8 characters.';if(v==='generator')return 'Choose something other than the default.';if(v!==v2)return 'The two passwords don\'t match. Type them again.';S.cfg.ap_pass=v;log('Box Wi-Fi password changed');save();render();toast('Saved')})),
+ wifi:()=>need(()=>ask({title:'Home Wi-Fi',body:'Leave blank to keep using the box\'s own network.',input:S.cfg.wifi_ssid,ph:'Network name',input2:'',ph2:'Password',input3:'',ph3:'Type the password again',show:1,ok:'Save'},(v,v2,v3)=>{if(v&&v2.length<8)return 'Wi-Fi passwords are at least 8 characters.';if(v2!==v3)return 'The two passwords don\'t match. Type them again.';S.cfg.wifi_ssid=v.trim();S.cfg.wifi_pass=v2;save();render();toast('Saved')})),
+ pin:()=>need(()=>ask({title:'New PIN',body:'4 to 8 digits.',input:'',type:'password',ph:'New PIN',input2:'',ph2:'Type it again',show:1,ok:'Save'},(v,v2)=>{if(!/^\d{4,8}$/.test(v))return 'Use 4 to 8 digits.';if(v!==v2)return 'The two PINs don\'t match. Type them again.';S.cfg.pin=v;save();toast('PIN changed')})),
+ bname:()=>need(()=>ask({title:'Name of this box',input:S.cfg.name,ok:'Save'},v=>{v=(v||'').trim();if(!v)return 'Enter a name.';S.cfg.name=v.slice(0,20);save();render()})),
+ tprev:()=>{const n=S.gens.length;R.tg=(tgen()?R.tg:0);R.tg=(R.tg-1+n)%n;render()},
+ tnext:()=>{const n=S.gens.length;R.tg=(tgen()?R.tg:0);R.tg=(R.tg+1)%n;render()},
+ tdef:()=>{const g=tgen();if(!g)return;g.t={...MK[g.make].t};log(`${g.name}: timing back to defaults`);save();render();toast('Defaults put back')},
+ bkdl:()=>need(()=>A.bkdl2()),
+ bkdl2:async()=>{
+  const data=JSON.stringify({type:'GenAutoStart backup',version:'1.1.0',...S},null,1),fn='GenAutoStart_backup.json';
+  let d=null;try{if(window.claude&&window.claude.use)d=await window.claude.use('downloads')}catch(e){}
+  if(d){try{await d.save({filename:fn,data});toast('Backup saved');log('Backup downloaded')}catch(e){toast('Download was cancelled')}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();a.remove();toast('Backup saved');log('Backup downloaded')}
+  catch(e){$('#bk').innerHTML=`<p class="hint">This browser blocked the download. Copy the text and save it as ${fn}.</p><textarea readonly id="bkt" class="mono"></textarea><button data-a="bkcopy" style="margin-top:6px">Copy</button>`;$('#bkt').value=data}
+ },
+ bkcopy:()=>{navigator.clipboard.writeText($('#bkt').value).then(()=>toast('Copied'),()=>toast('Select the text and copy it'))},
+ bkfile:()=>need(()=>A.bkfile2()),
+ bkfile2:()=>{if(!['IDLE','FAULT'].includes(R.st)){toast('Stop the generator first');return}const f=$('#bkf');f.value='';f.click()},
+ rst:e=>need(()=>A.rst2(e)),
+ rst2:e=>{const v=e.dataset.v,t={hist:'Clear history?',set:'Reset settings?',all:'Factory reset?'}[v];ask({title:t,body:'Type RESET to confirm.',input:'',ph:'RESET',ok:'Reset',danger:1},x=>{if(x!=='RESET')return 'Type RESET in capitals.';if(v==='hist'){S.stats={ok:0,fail:0,run_s:0,ex:0};S.log=[]}else if(v==='set'){S.cfg={...CFG0};S.mode='auto';log('Settings reset')}else{S=blank();R=R0();location.hash='#home'}save();render();toast('Done')})}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b)}});
+$('#view').addEventListener('change',e=>{
+ const el=e.target;
+ if(el.dataset.k2&&el.dataset.k2!=='detect'){const k=el.dataset.k2,v=/^\d+$/.test(el.value)?+el.value:el.value;S.cfg[k]=v;{const lb=document.querySelector(`label[for="${el.id}"]`);log(`${lb?lb.textContent:k} set to ${el.options[el.selectedIndex].text}`)}save();render();toast('Saved');return}
+ if(el.dataset.k2==='detect'){S.cfg.detect=el.value;log(el.value==='AC'?'AC sense leads: connected':'AC sense leads: not connected (assume it started)');save();render();toast('Saved');return}
+ if(el.dataset.a2==='tpick'){R.tg=+el.value;render();return}
+ if(el.dataset.k){const k=el.dataset.k,v=el.dataset.dec?Math.round(+el.value*1000)/1000:Math.round(+el.value),mn=+el.min,mx=+el.max;if(!(v>=mn&&v<=mx)){el.value=S.cfg[k];toast(`Use a number from ${mn} to ${mx}`);return}S.cfg[k]=v;if(k==='ex_int_h')R.nextEx=v*3600;save();toast('Saved')}
+ if(el.dataset.tk&&tgen()){const k=el.dataset.tk,g=tgen();{const sc=+el.dataset.sc||1,x=+el.value,mn=+el.min,mx=+el.max;if(!(x>=mn&&x<=mx)){el.value=g.t[k]/sc;toast(`Use a number from ${mn} to ${mx}`);return}g.t[k]=Math.round(x*sc)}save();render();toast('Saved')}
+});
+function fromOld(d){
+ const c=d.config||{},P=(d.profiles&&d.profiles.list)||[],st=d.stats||{};
+ const gens=P.map(p=>{const cf=p.cfg||{},rf=p.rf||{},a=rf.active&&rf.active.START;
+  const make=/pred/i.test(p.name)||cf.pair_sig==='START'?'pred':/wen/i.test(p.name)||cf.pair_sig==='ON+OFF'?'wen':'custom';
+  const hex=a&&a.bits&&a.bits.length===24?parseInt(a.bits.slice(0,20),2).toString(16).toUpperCase().padStart(5,'0'):rnd20();
+  const t={...MK[make].t};['start_press','stop_press','gap_ms','start_wait_s','stop_wait_s'].forEach(k=>{if(cf[k]!=null)t[k]=cf[k]});
+  if(cf.press_ms!=null)t.start_ms=t.stop_ms=cf.press_ms;
+  return{name:String(p.name||'Generator').slice(0,20),make,hex,src:rf.mode==='NEWID'?'own':rf.mode==='CLONE'?'clone':'learned',paired:!!a,t}});
+ if(!gens.length)throw 0;
+ const cfg={...CFG0};[['req_on_s'],['req_off_s'],['min_run_m'],['ex_en'],['ex_run_m'],['disp_off_m'],['buzzer','beep_start'],['buzzer','beep_alarm'],['wifi_ssid'],['wifi_pass'],['name'],['detect'],['run_conf_s'],['start_tries','tries'],['retry_wait_s'],['dry_active'],['ex_boot_m'],['enc_rev'],['oled_flip'],['web_en'],['ap_pass'],['web_pin','pin']].forEach(([a,b])=>{if(c[a]!=null)cfg[b||a]=c[a]});
+ if(c.vbat_cal!=null)cfg.vbat_cal=c.vbat_cal/1000;if(c.max_run_m!=null)cfg.max_run_h=Math.round(c.max_run_m/60);if(c.ex_int_m)cfg.ex_int_h=Math.max(1,Math.round(c.ex_int_m/60));
+ return{gens,active:Math.min(d.profiles.active||0,gens.length-1),mode:c.mode==='MANUAL'?'manual':c.mode==='OFF'?'manual':'auto',cfg,stats:{ok:st.starts_ok||0,fail:st.starts_fail||0,run_s:st.run_s||0,ex:st.exercises||0},log:[]};
+}
+$('#view').addEventListener('change',e=>{
+ if(e.target.id!=='bkf'||!e.target.files[0])return;const file=e.target.files[0];
+ file.text().then(txt=>{let n;try{const d=JSON.parse(txt);
+   if(d.profiles&&d.config){n=fromOld(d)}else{if(!Array.isArray(d.gens)||!d.gens.length||!d.cfg)throw 0;mig(d);n={gens:d.gens,active:Math.min(d.active||0,d.gens.length-1),mode:d.mode||'auto',cfg:{...CFG0,...d.cfg},stats:d.stats||{ok:0,fail:0,run_s:0,ex:0},log:d.log||[]}}
+  }catch(x){toast("That file isn't a backup from this box");return}
+  ask({title:'Restore this backup?',body:`${esc(file.name)} has ${n.gens.length} generator${n.gens.length>1?'s':''}: ${n.gens.map(g=>esc(g.name)).join(', ')}. Everything on this box is replaced.`,ok:'Restore',danger:1},()=>{S=n;R.tg=null;R.nextEx=S.cfg.ex_int_h*3600;log(`Backup restored from ${file.name}`);save();render();toast('Restored')});
+ });
+});
+$('#view').addEventListener('toggle',e=>{if(e.target.id==='gdet')R.topen=e.target.open},true);
+$('#lockb').onclick=()=>{if(R.un){R.un=false;render();toast('Locked')}else need(()=>{})};
+addEventListener('hashchange',()=>{if(route()!=='gens'){R.gv=-1;R.wiz=null}render();scrollTo({top:0})});
+
+/* test controls */
+const tg=(id,k,cb)=>{const b=$(id);b.onclick=()=>{R[k]=!R[k];b.classList.toggle('on',R[k]);cb&&cb()}};
+tg('#sReq','req',()=>{log(R.req?'Inverter asked for power':'Inverter stopped asking');liveUpdate()});
+tg('#sFail','fail');
+tg('#sLeads','noleads');
+tg('#sNoStop','nostop');
+tg('#sRadio','radioBad',()=>{if(route()==='home'){$('#hcards').innerHTML=homeCards();updHome()}});
+$('#sBat').oninput=e=>{R.vset=+e.target.value;R.vbat=R.vset;$('#sBatV').textContent=R.vbat.toFixed(1)+' V';liveUpdate()};
+document.querySelectorAll('#sSp button').forEach(b=>b.onclick=()=>{R.speed=+b.dataset.v;document.querySelectorAll('#sSp button').forEach(x=>x.classList.toggle('on',x===b))});
+$('#sStall').onclick=()=>{if(!R.eng){toast('The engine is not running');return}R.eng=false;toast(S.cfg.detect==='BLIND'?'Engine stopped. The box can\'t tell.':'Engine stopped')};
+$('#sEx').onclick=()=>{if(!S.cfg.ex_en){toast('Exercise runs are off in Settings');return}R.nextEx=5;liveUpdate()};
+$('#sReset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}S=fresh();R=R0();['#sReq','#sFail','#sLeads','#sNoStop','#sRadio'].forEach(i=>$(i).classList.remove('on'));$('#sBat').value=12.8;$('#sBatV').textContent='12.8 V';document.querySelectorAll('#sSp button').forEach(x=>x.classList.toggle('on',x.dataset.v==='1'));location.hash='#home';render();toast('Simulator reset')};
+
+
+/* ================= front panel (128x64 OLED, knob, BACK) ================= */
+const cv=$('#oled'),cx=cv.getContext('2d');
+const O={st:[{k:'home',p:0}],fl:'',flT:0,idle:0,off:false,beepT:0,alT:0,prev:R.st,hold:null,fontOK:false};
+const FONT=s=>`${s}px "Press Start 2P", monospace`;
+try{document.fonts.load(FONT(8)).then(()=>{O.fontOK=true;draw()},()=>{})}catch(e){}
+const T=(t,x,y,on=1,sz=8)=>{cx.fillStyle='#fff';cx.font=FONT(sz);cx.textBaseline='top';cx.fillText(String(t),x,y)};
+const box=(x,y,w,h,on=1)=>{cx.fillStyle=on?'#fff':'#000';cx.fillRect(x,y,w,h)};
+const INV=[];const inv=(x,y,w,h)=>INV.push([x,y,w,h]);
+const fit=(a,b='')=>{b=String(b);const n=16-b.length-(b?1:0);a=String(a);return (a.length>n?a.slice(0,n):a.padEnd(n,' '))+(b?' '+b:'')};
+function bar(t,r=''){inv(0,0,128,9);T(String(t).slice(0,16-(r?String(r).length+1:0)),1,1,0);if(r)T(r,128-8*String(r).length-1,1,0)}
+function row(i,t,hl){const y=10+i*9;if(hl)inv(0,y-1,128,9);T(String(t).slice(0,16),0,y)}
+function wrap(t){const w=String(t).split(' '),o=[];let l='';for(const x of w){if((l+(l?' ':'')+x).length>16){o.push(l);l=x}else l+=(l?' ':'')+x}if(l)o.push(l);return o}
+const top=()=>O.st[O.st.length-1];
+const push=x=>{O.st.push(x);draw()};
+const pop=()=>{if(O.st.length>1)O.st.pop();draw()};
+const home=()=>{O.st=[{k:'home',p:top().k==='home'?top().p:0}];draw()};
+function flash(m){O.fl=m;O.flT=performance.now();draw()}
+const idle=()=>['IDLE','FAULT'].includes(R.st);
+const syncWeb=()=>{save();if(!(route()==='prefs'&&document.activeElement&&document.activeElement.tagName==='INPUT'))render()};
+
+/* ---- value fields ---- */
+const ZL=(z)=>z;
+const SG=[
+ ['Running auto',[['req_on_s','Start delay','n',1,600,1,'s'],['req_off_s','Stop delay','n',1,600,1,'s'],['min_run_m','Min run','n',0,240,1,'m'],['max_run_h','Max run','n',0,48,1,'h','Off']]],
+ ['Start/stop checks',[['run_conf_s','On confirm','n',1,60,1,'s'],['off_conf_s','Off confirm','n',1,60,1,'s'],['tries','Tries','n',1,6,1,''],['retry_wait_s','Rest','n',5,600,5,'s']]],
+ ['Exercise runs',[['ex_en','Exercise','b'],['ex_int_h','Every','n',1,720,1,'h'],['ex_run_m','Run for','n',1,60,1,'m'],['ex_boot_m','After boot','n',0,120,5,'m','Off']]],
+ ['This box',[['dry_active','Inverter','c',[['CLOSED','Closed'],['OPEN','Open']],'Contact that','means start'],['detect','AC leads','c',[['AC','Conn'],['BLIND','None']],'None = assume','it started'],['vbat_cal','Batt cal','d',0.8,1.2,0.002,''],['disp_off_m','Screen off','n',0,120,1,'m','Never'],['enc_rev','Knob','c',[[0,'Normal'],[1,'Rev']]],['oled_flip','Flip','c',[[0,'Off'],[1,'On']]],['web_en','Wi-Fi','c',[[0,'Off'],[1,'On']]]]],
+ ['Sound',[['beep_start','Start beep','b'],['beep_alarm','Alarm','b']]]
+];
+const GT=[['start_press','Start press','n',1,5,1,''],['start_ms','Start hold','ms',100,5000,100,''],['stop_press','Stop press','n',1,5,1,''],['stop_ms','Stop hold','ms',100,5000,100,''],['gap_ms','Press gap','ms',200,5000,100,''],['start_wait_s','Start wait','n',5,300,5,'s'],['stop_wait_s','Stop wait','n',5,600,5,'s']];
+function fv(f,v){const [k,l,t]=f;if(t==='b')return v?'On':'Off';if(t==='c'){const c=f[3].find(x=>String(x[0])===String(v));return c?c[1]:String(v)}if(t==='d')return (+v).toFixed(3);if(t==='ms')return (v/1000).toFixed(1)+'s';if(v===0&&f[7])return f[7];return v+f[6]}
+function editF(f,get,set,lock){push({k:'edit',f,get,set,lock,v:get()})}
+
+/* ---- lists ---- */
+function L(id,a){
+ const g=gen();
+ switch(id){
+ case 'menu':{const it=[];
+  if(['STARTING','RETRY','RUNNING','STOPPING'].includes(R.st))it.push(['Stop generator',()=>pask('Stop the','generator?',()=>{stop('stopped from the box');flash('Stopping')})]);
+  else if(g)it.push(['Start generator',()=>pask('Start the','generator?',()=>{start('you');home()})]);
+  if(R.st==='FAULT')it.push(['Clear alarm',()=>{A.clear0();flash('Cleared')}]);
+  if(g&&R.st==='IDLE'&&S.mode==='auto'&&S.cfg.ex_en)it.push(['Exercise now',()=>pask('Start an','exercise run?',()=>{start('test');home()})]);
+  it.push(['Mode',()=>push({k:'list',id:'mode',sel:S.mode==='auto'?0:1,top:0}),S.mode==='auto'?'Auto':'Man']);
+  it.push(['Generators',()=>push({k:'list',id:'gens',sel:0,top:0})]);
+  it.push(['Settings',()=>push({k:'list',id:'set',sel:0,top:0})]);
+  it.push(['History',()=>push({k:'log',top:0})]);
+  it.push(['Reset...',()=>push({k:'list',id:'reset',sel:0,top:0})]);
+  it.push(['About',()=>push({k:'about'})]);
+  it.push(['< Back',pop]);return{t:'MENU',it}}
+ case 'mode':return{t:'MODE',it:[[(S.mode==='auto'?'*':' ')+'Automatic',()=>setMode('auto')],[(S.mode==='manual'?'*':' ')+'Manual',()=>setMode('manual')],['< Back',pop]]};
+ case 'gens':{const it=S.gens.map((x,i)=>[(i===S.active?'*':' ')+x.name,()=>push({k:'list',id:'gen',a:i,sel:0,top:0})]);
+  if(S.gens.length<4)it.push(['+ Add generator',()=>{if(!idle())return flash('Stop it first');wz({step:'make',learn:{s:0,p:0}})}]);
+  it.push(['< Back',pop]);return{t:'GENERATORS',r:S.gens.length+'/4',it}}
+ case 'gen':{const i=a,x=S.gens[i];if(!x)return{t:'GENERATOR',it:[['< Back',pop]]};const act=i===S.active,it=[];
+  if(!act)it.push(['Use this',()=>{if(!idle())return flash('Stop it first');pask('Use',x.name+'?',()=>{S.active=i;if(R.st==='FAULT')R.st='IDLE';log(`Now using ${x.name} (from the box)`);syncWeb();flash('Using '+x.name)})}]);
+  it.push(['Send Start',()=>{log(`Test: Start sent to ${x.name}`);flash('Start sent')}]);
+  it.push(['Send Stop',()=>{log(`Test: Stop sent to ${x.name}`);flash('Stop sent')}]);
+  const teach=x.src!=='own';
+  it.push([teach?'Teach remote':'Connect again',()=>{if(!idle())return flash('Stop it first');wz({gi:i,make:x.make,src:x.src,learn:{s:0,p:0},step:teach?'teach':'pair'})}]);
+  if(x.make!=='custom')it.push([teach?'New remote ID':'Teach remote',()=>{if(!idle())return flash('Stop it first');wz(teach?{gi:i,make:x.make,src:x.src,learn:{s:0,p:0},step:'newid'}:{gi:i,make:x.make,src:'clone',learn:{s:0,p:0},newhex:rnd20(),step:'teach'})}]);
+  it.push(['Timing...',()=>push({k:'list',id:'gt',a:i,sel:0,top:0})]);
+  if(!act)it.push(['Delete',()=>code('Delete gen',()=>{S.gens.splice(i,1);if(S.active>i)S.active--;log(`Deleted ${x.name}`);syncWeb();O.st.pop();flash('Deleted')})]);
+  it.push(['< Back',pop]);return{t:x.name.toUpperCase(),r:act?'*':'',it}}
+ case 'gt':{const x=S.gens[a];return{t:'TIMING',it:GT.map(f=>[f[1],()=>editF(f,()=>x.t[f[0]],v=>{x.t[f[0]]=v;log(`${x.name}: ${f[1].toLowerCase()} changed (from the box)`)},()=>a===S.active&&!idle()),fv(f,x.t[f[0]])]).concat([['< Back',pop]])}}
+ case 'set':return{t:'SETTINGS',it:SG.map(([n],j)=>[n,()=>push({k:'list',id:'sg',a:j,sel:0,top:0})]).concat([['< Back',pop]])};
+ case 'sg':{const [n,fs]=SG[a];return{t:n.toUpperCase(),it:fs.map(f=>[f[1],()=>editF(f,()=>S.cfg[f[0]],v=>{S.cfg[f[0]]=v;if(f[0]==='ex_int_h'||f[0]==='ex_en')R.nextEx=S.cfg.ex_int_h*3600;log(`${f[1]} set to ${fv(f,v)} (from the box)`)}),fv(f,S.cfg[f[0]])]).concat([['< Back',pop]])}}
+ case 'reset':return{t:'RESET',it:[['Clear history',()=>pask('Clear the','history?',()=>{S.stats={ok:0,fail:0,run_s:0,ex:0};S.log=[];syncWeb();flash('History cleared')})],['Reset settings',()=>code('Reset settings',()=>{S.cfg={...CFG0};S.mode='auto';log('Settings reset (from the box)');syncWeb();home();flash('Settings reset')})],['Factory reset',()=>code('Erase all',()=>{S=blank();R=R0();O.prev=R.st;save();location.hash='#home';render();home();flash('Factory reset')})],['< Back',pop]]};
+ }
+}
+function setMode(m){S.mode=m;log('Mode: '+(m==='auto'?'Automatically':'Manually')+' (from the box)');syncWeb();pop();flash(m==='auto'?'Automatic':'Manual')}
+function pask(a,b,yes){push({k:'ask',a,b,yes,sel:0})}
+function code(lab,fn){push({k:'code',lab,fn,c:String(100+Math.floor(Math.random()*900)),e:[],d:0})}
+A.clear0=()=>{R.fmsg='';log('Fault cleared (from the box)');if(R.eng&&!R.noleads&&S.cfg.detect!=='BLIND'){R.st='RUNNING';R.why='ext';R.runT=0}else R.st='IDLE';render()};
+
+/* ---- add / connect wizard on the panel ---- */
+function wz(o){O.wz={...o};push({k:'wiz',sel:0});}
+function wstep(st,ms,next){const w=O.wz;w.step=st;top().sel=0;draw();if(ms)setTimeout(()=>{if(O.wz!==w)return;next();draw()},ms)}
+function wdef(){
+ const w=O.wz,m=w.make,MKs={pred:'Predator',wen:'WEN',custom:'Generator'};
+ switch(w.step){
+ case 'make':return{t:'ADD GENERATOR',l:['Which make?'],o:[['Predator 5000',()=>{Object.assign(w,{make:'pred',src:'clone',hex:rnd20()});wstep('teach')}],['WEN DF452iX',()=>{Object.assign(w,{make:'wen',src:'clone',hex:rnd20()});wstep('teach')}],['Other',()=>{Object.assign(w,{make:'custom',src:'learned',hex:rnd20()});wstep('teach')}],['Cancel',wcancel]]};
+ case 'newid':return{t:'NEW REMOTE ID',l:m==='pred'?['Gen keeps only 1','remote: your fob','will stop working']:['Gen may forget','your handheld','remote.'],o:[['Make new ID',()=>{w.src='own';if(w.gi!=null)w.newhex=rnd20();wstep('pair')}],['Teach remote',()=>{w.src='clone';w.learn={s:0,p:0};wstep('teach')}]]};
+ case 'pair':return{t:'CONNECT',l:m==='pred'?['Hold gen switch','10 s until it','flashes green.']:['Press the pair','button on the','generator.'],o:[['Connect',()=>wstep('send',m==='pred'?2500:1200,()=>{w.step='didc'})],['Cancel',wcancel]]};
+ case 'send':return{t:'CONNECT',l:['Connecting...','','Sending pairing','signal'],o:[]};
+ case 'didc':return{t:'CONNECT',l:['Did it connect?',m==='pred'?'(light stops':'(it beeps or',m==='pred'?'flashing)':'light changes)'],o:[['Yes',()=>wstep('test')],['No',()=>wstep('fail')]]};
+ case 'fail':return{t:'CONNECT',l:['No luck? Try','again, or copy','your remote.'],o:[['Try again',()=>wstep('pair')],['Teach remote',()=>{w.src='clone';w.learn={s:0,p:0};if(w.gi!=null)w.newhex=rnd20();wstep('teach')}],['Cancel',wcancel]]};
+ case 'teach':{const L2=w.learn,which=L2.s<2?'Start':'Stop',n=L2.s<2?L2.s:L2.p;return{t:'TEACH REMOTE',l:['Hold remote near','the box.',`Start: ${L2.s}/2  Stop: ${L2.p}/2`],o:L2.p<2?[[`Listen ${which}`,()=>{w.step='listen';draw();setTimeout(()=>{if(O.wz!==w)return;if(L2.s<2)L2.s++;else L2.p++;w.step='teach';top().sel=0;draw()},1500)}]].concat(m!=='custom'&&L2.s===0?[['No remote?',()=>wstep('newid')]]:[]).concat([['Cancel',wcancel]]):[['Next',()=>wstep(m==='custom'?'how':'test')],['Cancel',wcancel]]}}
+ case 'listen':{const L2=w.learn;return{t:'TEACH REMOTE',l:['Listening...','','Press and hold',`your ${L2.s<2?'Start':'Stop'} button`],o:[]}}
+ case 'how':case 'howstop':{const st=w.step==='how',set=v=>{if(st){w.sp=v;wstep('howstop')}else{w.pp=v;wstep('test')}};return{t:st?'START WITH':'STOP WITH',l:[`How does the`,`remote ${st?'start':'stop'} it?`],o:[['One press',()=>set('one')],['Two presses',()=>set('two')],['Press and hold',()=>set('hold')]]}}
+ case 'test':return{t:'TEST',l:['Start it now','to test?'],o:[['Start',()=>wstep('testing',2000,()=>{w.step='didstart'})],['Skip test',wdone],['Cancel',wcancel]]};
+ case 'testing':return{t:'TEST',l:['Sending Start'+(m==='custom'?` (${{one:'1x',two:'2x',hold:'hold'}[w.sp||'one']})`:''),'','Listen for the','engine.'],o:[]};
+ case 'didstart':return{t:'TEST',l:['Did it start?'],o:[['Yes',()=>{if(S.cfg.detect!=='BLIND'&&R.noleads)return wstep('noac');wstep('stopping',1500,wdone)}],['No',()=>wstep('nostart')]]};
+ case 'noac':return{t:'NO POWER SEEN',l:['It started, but','no power was','sensed. Check','AC sense leads.'],o:[['Test again',()=>wstep('test')],['No AC sense',()=>{S.cfg.detect='BLIND';log('AC sense leads: not connected (set at the box)');wstep('stopping',1500,wdone)}]]};
+ case 'nostart':{const o=[];if(m==='custom'&&w.sp!=='hold')o.push([w.sp==='two'?'Try 1 press':'Try 2 presses',()=>{w.sp=w.sp==='two'?'one':'two';wstep('test')}]);o.push(['Try again',()=>wstep('test')],['Cancel',wcancel]);return{t:'TEST',l:["Didn't start.",'Check fuel and','its switch.'],o}}
+ case 'stopping':return{t:'TEST',l:['Stopping it...'],o:[]};
+ case 'done':return{t:'DONE',l:['Added',w.name,'Use it now?'],o:[['Yes',()=>wfin(true)],['No',()=>wfin(false)]]};
+ }
+}
+function wdone(){const w=O.wz;
+ if(w.gi!=null){const g=S.gens[w.gi];g.paired=true;g.src=w.src;if(w.newhex)g.hex=w.newhex;press(g,w);log(`${g.name} connected again (from the box)`);syncWeb();O.wz=null;pop();flash('Connected');return}
+ const pre={pred:'Predator',wen:'WEN',custom:'Generator'}[w.make];let n=1;while(S.gens.some(x=>x.name===pre+' '+n))n++;w.name=pre+' '+n;w.step='done';top().sel=0;draw()}
+function wfin(use){const w=O.wz,g=mkGen(w.name,w.make,w.hex,w.src);press(g,w);S.gens.push(g);if(use||S.gens.length===1){S.active=S.gens.length-1;if(R.st==='FAULT')R.st='IDLE'}log(`Added ${g.name} (${MK[g.make].label}) from the box`);syncWeb();O.wz=null;O.st.pop();flash('Added '+g.name)}
+function wcancel(){O.wz=null;pop()}
+
+/* ---- drawing ---- */
+function plot(H,lo,hi,labs){const x0=18,y0=11,w=110,h=52,yv=v=>Math.round(y0+h-1-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*(h-1));
+ for(const v of labs){const y=yv(v);T(String(v),0,Math.max(y0,Math.min(56,y-3)));for(let x=x0;x<128;x+=3)box(x,y,1,1)}
+ box(x0-1,y0,1,h);const a=H.slice(-60);let py=null;
+ a.forEach((v,i)=>{const x=Math.round(x0+w-1-(a.length-1-i)*((w-1)/59)),y=yv(v);if(py!=null){const lo2=Math.min(py,y),hi2=Math.max(py,y);box(x,lo2,1,hi2-lo2+1);box(x-1,py,1,1)}else box(x,y,1,1);py=y})}
+const short=t=>String(t).replace(/:\d\d\s?([AP])M/i,(m,p)=>p.toLowerCase());
+function draw(){
+ INV.length=0;cx.fillStyle='#000';cx.fillRect(0,0,128,64);
+ $('#oledOff').style.display=O.off?'flex':'none';
+ if(!O.off){const t=top();
+ if(t.k==='home'){const p=t.p,g=gen(),x=stateInfo();
+  if(p===0){bar('STATUS',S.mode==='auto'?'AUTO':'MAN');
+   const big={IDLE:'OFF',STARTING:'STARTING',RETRY:'STARTING',RUNNING:S.cfg.detect==='BLIND'?'STARTED':'RUNNING',STOPPING:'STOPPING',FAULT:'ALARM'}[R.st];
+   T(g?big:'NO GEN',Math.max(0,Math.round((128-16*(g?big:'NO GEN').length)/2)),12,1,16);
+   const c=S.cfg,info=!g?'Add one: Menu':R.st==='RUNNING'?'Run '+dur(R.runT):R.st==='STARTING'?`Try ${R.tr}/${c.tries}`:R.st==='RETRY'?'Retry in '+dur(c.retry_wait_s-R.stT):R.st==='STOPPING'?`Stop try ${R.str}/${c.tries}`:R.st==='FAULT'?(R.fmsg.startsWith("It didn't stop")?"Didn't stop":R.fmsg.startsWith('It stopped')?'Stalled 3x':"Didn't start"):S.mode==='manual'?'Manual mode':c.ex_en?'Exer in '+dur(R.nextEx):'Exercise off';
+   T(g?g.name.slice(0,16):'',0,30);T(fit('AC '+(S.cfg.detect==='BLIND'?'--':R.hz>0?R.hz.toFixed(1)+'Hz':'none'),R.vbat.toFixed(1)+'V'),0,39);T(R.req?'Inv: asking':'Inv: not asking',0,48);T(info.slice(0,16),0,57)}
+  else if(p===1){const st=S.stats;bar('HISTORY');T(fit('Starts '+st.ok,'Fail '+st.fail),0,10);T(fit('Hours '+(st.run_s/3600).toFixed(1),'Exer '+st.ex),0,19);box(0,28,128,1);S.log.slice(0,4).forEach((l,i)=>T((short(l.t)+' '+l.m).slice(0,16),0,30+i*9));if(!S.log.length)T('No events yet',0,30)}
+  else aboutDraw();
+ }
+ else if(t.k==='about')aboutDraw();
+ else if(t.k==='list'){const d=L(t.id,t.a);if(!d.it.length){}bar(d.t,d.r||'');t.sel=Math.min(t.sel,d.it.length-1);if(t.sel<t.top)t.top=t.sel;if(t.sel>t.top+5)t.top=t.sel-5;
+  d.it.slice(t.top,t.top+6).forEach((it,i)=>row(i,fit(it[0],it[2]!=null?it[2]:''),t.top+i===t.sel))}
+ else if(t.k==='edit'){const f=t.f;bar(f[1].toUpperCase());const v=fv(f,t.v);T(v,Math.max(0,Math.round((128-16*v.length)/2)),20,1,16);
+  if(f[2]==='c'&&f[4])T(f[4],0,40);if(f[2]==='c'&&f[5])T(f[5],0,48);if(f[2]!=='c'&&f[2]!=='b')T(f[2]==='d'?'1.000 = no change':`${fv(f,f[3])} to ${fv(f,f[4])}`.slice(0,16),0,44);T('Turn, then press',0,56)}
+ else if(t.k==='ask'){bar('CONFIRM');T(t.a,0,16);T(t.b,0,25);inv(t.sel?72:8,45,48,9);T('No',24,46,t.sel?1:0);T('Yes',84,46,t.sel?0:1)}
+ else if(t.k==='code'){bar(t.lab.toUpperCase());T('Dial code '+t.c,0,14);T('to confirm:',0,23);for(let i=0;i<3;i++){const ch=i<t.e.length?t.e[i]:i===t.e.length?t.d:'_';if(i===t.e.length)inv(36+i*20,34,16,18);T(String(ch),36+i*20,35,i===t.e.length?0:1,16)}T('BACK cancels',0,56)}
+ else if(t.k==='log'){bar('HISTORY',S.log.length?`${Math.min(t.top+1,S.log.length)}/${S.log.length}`:'');if(!S.log.length)T('No events yet',0,12);S.log.slice(t.top,t.top+3).forEach((l,i)=>{const ls=wrap(short(l.t)+' '+l.m).slice(0,2);ls.forEach((s2,j)=>T(s2,0,11+i*18+j*9))})}
+ else if(t.k==='wiz'&&O.wz){const d=wdef();bar(d.t);const n=d.o.length,room=6-n;d.l.slice(0,room).forEach((s2,i)=>T(s2,0,10+i*9));t.sel=Math.min(t.sel,Math.max(0,n-1));d.o.forEach((o,i)=>row(6-n+i,'> '+o[0],i===t.sel))}
+ if(O.fl&&performance.now()-O.flT<2000){box(0,55,128,9,0);inv(0,55,128,9);T(O.fl.slice(0,16),Math.max(0,Math.round((128-8*Math.min(16,O.fl.length))/2)),56,0)}else O.fl='';
+ }
+ const img=cx.getImageData(0,0,128,64),d=img.data,M=new Uint8Array(128*64);for(const [x,y,w,h] of INV)for(let yy=Math.max(0,y);yy<Math.min(64,y+h);yy++)for(let xx=Math.max(0,x);xx<Math.min(128,x+w);xx++)M[yy*128+xx]=1;for(let i=0;i<d.length;i+=4){const on=(d[i]>110)!==!!M[i/4];d[i]=on?225:0;d[i+1]=on?242:0;d[i+2]=on?255:0;d[i+3]=255}cx.putImageData(img,0,0);
+}
+function aboutDraw(){bar('ABOUT');['GenAutoStart','Firmware 1.1.0','Board Rev A',S.cfg.web_en?(S.cfg.wifi_ssid?'IP 192.168.1.50':'IP 192.168.4.1'):'Wi-Fi off'].forEach((s2,i)=>T(s2,0,10+i*9))}
+
+/* ---- input ---- */
+function wake(){O.idle=0;if(O.off){O.off=false;draw();return true}return false}
+function turn(dn){if(wake())return;if(S.cfg.enc_rev)dn=-dn;const t=top();
+ if(t.k==='home'){t.p=(t.p+dn+3)%3}
+ else if(t.k==='list'){const n=L(t.id,t.a).it.length;t.sel=Math.max(0,Math.min(n-1,t.sel+dn))}
+ else if(t.k==='edit'){const f=t.f;if(f[2]==='b')t.v=t.v?0:1;else if(f[2]==='c'){const c=f[3],i=c.findIndex(x=>String(x[0])===String(t.v));t.v=c[(i+dn+c.length)%c.length][0]}else t.v=Math.round(Math.max(f[3],Math.min(f[4],t.v+dn*f[5]))*1000)/1000}
+ else if(t.k==='ask')t.sel=dn>0?1:0;
+ else if(t.k==='code')t.d=(t.d+dn+10)%10;
+ else if(t.k==='log')t.top=Math.max(0,Math.min(Math.max(0,S.log.length-1),t.top+dn));
+ else if(t.k==='wiz'&&O.wz){const n=wdef().o.length;if(n)t.sel=Math.max(0,Math.min(n-1,t.sel+dn))}
+ draw()}
+function pressK(){if(wake())return;const t=top();
+ if(t.k==='home')push({k:'list',id:'menu',sel:0,top:0});
+ else if(t.k==='list'){const it=L(t.id,t.a).it[t.sel];if(it)it[1]()}
+ else if(t.k==='edit'){if(t.lock&&t.lock())return flash('Stop it first');t.set(t.v);syncWeb();pop();flash('Saved')}
+ else if(t.k==='ask'){O.st.pop();if(t.sel)t.yes();draw()}
+ else if(t.k==='code'){t.e.push(t.d);t.d=0;if(t.e.length===3){O.st.pop();if(t.e.join('')===t.c)t.fn();else flash('Wrong code')}draw()}
+ else if(t.k==='wiz'&&O.wz){const o=wdef().o[t.sel];if(o)o[1]()}
+ else if(t.k==='about'||t.k==='log')pop();
+}
+function backK(){if(wake())return;const t=top();
+ if(t.k==='home'){if(R.st==='FAULT'&&!R.mute){R.mute=true;log('Alarm silenced at the box');flash('Alarm silenced');render()}return}
+ if(t.k==='wiz'){O.wz=null}
+ pop()}
+$('#kL').onclick=()=>turn(-1);$('#kR').onclick=()=>turn(1);$('#kB').onclick=backK;
+const kp=$('#kP');
+kp.addEventListener('pointerdown',()=>{O.hold=setTimeout(()=>{O.hold='done';backK()},800)});
+kp.addEventListener('pointerup',()=>{if(O.hold==='done'){O.hold=null;return}clearTimeout(O.hold);O.hold=null;pressK()});
+kp.addEventListener('pointerleave',()=>{if(O.hold&&O.hold!=='done')clearTimeout(O.hold);O.hold=null});
+kp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pressK()}});
+cv.addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowRight'||k==='ArrowDown'){e.preventDefault();turn(1)}else if(k==='ArrowLeft'||k==='ArrowUp'){e.preventDefault();turn(-1)}else if(k==='Enter'||k===' '){e.preventDefault();pressK()}else if(k==='Escape'||k==='Backspace'){e.preventDefault();backK()}});
+let wacc=0;cv.addEventListener('wheel',e=>{e.preventDefault();wacc+=e.deltaY;if(Math.abs(wacc)>=40){turn(wacc>0?1:-1);wacc=0}},{passive:false});
+$('#sBoot').onclick=()=>{const keep={vset:R.vset,speed:R.speed,un:R.un,req:R.req,fail:R.fail,noleads:R.noleads,nostop:R.nostop,radioBad:R.radioBad};R=R0();Object.assign(R,keep);R.nextEx=S.cfg.ex_boot_m>0?S.cfg.ex_boot_m*60:S.cfg.ex_int_h*3600;O.st=[{k:'home',p:0}];O.wz=null;O.off=false;log('Box restarted'+(S.cfg.ex_boot_m>0&&S.cfg.ex_en?`: exercise run in ${S.cfg.ex_boot_m} min`:''));render();toast('Box restarted')};
+
+/* ---- per-tick: LEDs, buzzer, sleep ---- */
+function panelTick(realDt){
+ const now=performance.now();
+ if(R.st!==O.prev){if(R.st==='STARTING'&&O.prev!=='RETRY'&&S.cfg.beep_start)O.beepT=now+300;if(R.st==='STARTING'&&O.prev==='RETRY'&&S.cfg.beep_start)O.beepT=now+300;if(R.st==='FAULT'){R.mute=false;O.alT=0;O.off=false;O.idle=0}O.prev=R.st}
+ const alarm=R.st==='FAULT'&&S.cfg.beep_alarm&&!R.mute;
+ if(alarm&&now-O.alT>15000){O.alT=now;O.beepT=now+1200}
+ const blink=Math.floor(now/250)%2===0,busy=['STARTING','RETRY','STOPPING'].includes(R.st);
+ $('#lRun').classList.toggle('on',R.st==='RUNNING'||(busy&&blink));
+ $('#lFlt').classList.toggle('on',R.st==='FAULT'&&(!alarm||Math.floor(now/500)%2===0));
+ $('#lBuz').classList.toggle('on',now<O.beepT&&(!alarm||Math.floor(now/100)%2===0));
+ O.idle+=realDt;
+ if(!O.off&&S.cfg.disp_off_m>0&&O.idle>S.cfg.disp_off_m*60&&R.st!=='FAULT'){O.off=true}
+ draw();
+}
+
+let last=performance.now(),saveT=0,sampT=0;
+setInterval(()=>{const n=performance.now(),dt=Math.min(1,(n-last)/1000)*R.speed;last=n;acUpdate(dt);histAdd(dt);if((sampT+=250)>=1000){sampT=0;R.hzH.push(R.hz);if(R.hzH.length>60)R.hzH.shift();R.vbH.push(R.vbat);(R.rqH=R.rqH||[]).push(R.req?1:0);if(R.rqH.length>60)R.rqH.shift();if(R.vbH.length>60)R.vbH.shift()}const st=R.st;tick(dt);if(R.st!==st&&route()!=='prefs'&&!R.wiz)render();panelTick(0.25);liveUpdate();if((saveT+=dt)>10){saveT=0;save()}},250);
+render();liveUpdate();
+}
+</script>
+</body>
+</html>

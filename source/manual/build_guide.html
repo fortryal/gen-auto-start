@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GenAutoStart – Build Guide</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<header class="cover">
+<h1>GenAutoStart – Build Guide</h1>
+<p class="for">For PCB Rev A · Enclosure Rev A · Firmware 1.1.0</p>
+<nav class="toc">
+<ol>
+<li><a href="#overview">Overview</a></li>
+<li><a href="#order">Ordering the board from JLCPCB</a></li>
+<li><a href="#parts">Parts you fit yourself</a></li>
+<li><a href="#assembly">Board assembly and power test</a></li>
+<li><a href="#enclosure">Enclosure and wiring</a></li>
+<li><a href="#firmware">Firmware install (USB-C)</a></li>
+<li><a href="#commission">Generator, inverter and commissioning</a></li>
+<li><a href="#trouble">Troubleshooting</a></li>
+<li><a href="#safety">Safety and testing status</a></li>
+</ol>
+</nav>
+<p>Everyday use (the web page, the front panel, every setting) is in the <b>user manual</b> (<code>docs/GenAutoStart_user_manual.pdf</code>). How the firmware works, line by line, is in the <b>firmware walkthrough</b> (<code>docs/GenAutoStart_firmware_walkthrough.pdf</code>).</p>
+</header>
+
+<section id="overview">
+<h2>1. Overview</h2>
+<p>GenAutoStart starts and stops a remote-start inverter generator by radio, as its own remote does. It was built for the Predator 5000 (item 70143 / 71367) and also has settings for the WEN DF452iX and other generators with a simple fixed-code remote. It acts on the SunGold SP6548 inverter's dry contact and confirms the generator is running by sensing its AC voltage at the inverter. It also runs the generator on a timer so the generator's remote receiver never goes to sleep. The board is 86.4 × 64.2 mm, JLCPCB assembles all of it, and it is programmed through its own USB-C port.</p>
+<table>
+<tr><th>Part of the system</th><th>How it works</th></tr>
+<tr><td>Controller</td><td>ESP32-S3-WROOM-1-N16R8 module soldered to a 2-layer SMD board, MicroPython firmware</td></tr>
+<tr><td>Starting and stopping</td><td>CC1101 433.92 MHz radio module on the board (Ebyte E07-400M10S). It copies your generator's remote, or becomes a new remote you pair to the generator</td></tr>
+<tr><td>"Is it running?"</td><td>Isolated 120 V AC sense on the generator line at the inverter (optional)</td></tr>
+<tr><td>When to run</td><td>SP6548 dry contact (battery low), plus an exercise run every 9 h</td></tr>
+<tr><td>Display and controls</td><td>1.3" SH1106 OLED, rotary knob and BACK button, plus PWR, RUN and FAULT LEDs, all mounted to the lid and plugged into the board with JST XH leads</td></tr>
+<tr><td>Phone access</td><td>Built-in Wi-Fi web page: status, start/stop, live charts, guided generator setup, settings, history, backup and restore. Works with no internet</td></tr>
+<tr><td>Generators</td><td>Up to 4 stored, each with its own remote codes and timing; one in use at a time</td></tr>
+<tr><td>Power</td><td>12–60 V DC from the battery bank (about 1 W), or USB-C 5 V for programming and bench tests</td></tr>
+<tr><td>Size</td><td>Board 86.4 × 64.2 mm; box about 94 × 94 × 32 mm plus wall-mount ears</td></tr>
+</table>
+<p><b>About the radio.</b> The Predator remote is FCC ID 2BBZS-B06618: 433.92 MHz, with an ON button (press twice to start) and an OFF button. Generic 2-button "1527 learning code" 433 MHz fobs (DieseRC) pair with this generator and start it. That means its receiver accepts fixed EV1527 codes, which is what the controller sends. The Predator keeps only one paired remote, so copying its own remote is the way to add it.</p>
+<p><b>Remote sleep window.</b> The Predator manual (page 21) says that if the generator isn't started within 12 hours, its controller shuts down completely to save the battery; turning the Engine/Battery switch OFF then ON reactivates standby. The exercise timer defaults to 9 h, a 3 h margin. The WEN DF452iX stays in standby with no time limit while its battery switch is ON, but slowly drains its battery. If the receiver does shut down, or the CO sensor shuts the generator down, start attempts fail and the controller raises the alarm after 3 tries.</p>
+<p><b>Try it first.</b> The simulator (<code>docs/simulator.html</code>, open it in a browser) shows the web page and the box's screen and knob side by side, with a simulated generator and inverter: add a generator, start and stop it, and try the faults. The board explorer (<code>docs/board_explorer.html</code>) shows every track on the board with live voltages, and step-by-step lessons on how each circuit works (you can blow F1, remove C16 or start the generator and watch the voltages).</p>
+<h3>What's in the repository</h3>
+<table>
+<tr><th>Folder</th><th>Contents</th></tr>
+<tr><td><code>hardware/pcb/</code></td><td>Gerbers and drill files (2-layer, 86.4 × 64.2 mm, one milled slot), also zipped as <code>GenAutoStart_RevA_gerbers.zip</code>; JLCPCB BOM and CPL (placement) files; the full BOM; the schematic PDF</td></tr>
+<tr><td><code>hardware/enclosure/</code></td><td>STL files (tray, lid, gland plate, USB door) and a Bambu Studio print plate (.3mf)</td></tr>
+<tr><td><code>firmware/</code></td><td>The files for the board: <code>main.py</code>, <code>gas_core.py</code>, <code>gas_hw.py</code>, <code>gas_ui.py</code>, <code>gas_web.py</code>, <code>cc1101.py</code>, <code>rf_proto.py</code> and the web page <code>www.gz</code></td></tr>
+<tr><td><code>docs/</code></td><td>This guide, the user manual, the firmware walkthrough, the simulator, the board explorer and the pictures</td></tr>
+<tr><td><code>source/</code></td><td>The scripts that generated the board, enclosure, diagrams, web page, simulator and these documents, and the firmware tests</td></tr>
+</table>
+</section>
+
+<section id="order">
+<h2>2. Ordering the board from JLCPCB</h2>
+<p>JLCPCB makes the board and fits all 75 board parts: 67 surface-mount and 8 through-hole, so the board arrives complete. Plan on one order to JLCPCB, one parts order for the lid parts and off-board items, and the printed parts.</p>
+<h3>PCB</h3>
+<ol>
+<li>Upload <code>hardware/pcb/GenAutoStart_RevA_gerbers.zip</code> as it is (9 files).</li>
+<li>Settings: 2 layers, FR-4, 1.6 mm, 1 oz copper, HASL lead-free or ENIG, any colour, quantity 5. Have 2 of them assembled (JLCPCB's usual minimum).</li>
+<li>The board is 86.4 × 64.2 mm. The smallest track gap is 0.187 mm, the vias are 0.6 / 0.3 mm, and all parts are on the top side, so standard settings are enough.</li>
+<li>The outline layer has a 1.2 × 6 mm internal slot under U5, which is part of the mains isolation. If the form asks, keep milled slots / cut-outs.</li>
+</ol>
+<h3>Assembly (PCBA)</h3>
+<ol>
+<li>Turn on PCB Assembly: assembly side Top, Standard (through-hole parts need it), quantity 2 or more. Tooling holes and the edge rails can be left to JLCPCB.</li>
+<li>Upload <code>hardware/pcb/GenAutoStart_RevA_JLCPCB_BOM.csv</code> as the BOM and <code>hardware/pcb/GenAutoStart_RevA_JLCPCB_CPL.csv</code> as the CPL (placement) file.</li>
+<li>On the parts-matching page, check every line. Every line carries an LCSC part number, so JLCPCB should match all 41 lines without asking you to choose. Lines it marks "Unconfirmed" only need you to tick confirm, as long as the matched part shows the same value and package as the BOM.</li>
+<li>If you swap any part, keep to these ratings: C1 and C1B 100 V; R20 to R23 2512 size, at least 200 V; D2 SMAJ64A; F1 a 1 A 63 V slow-blow (time-lag) fuse, never fast-acting; C16 100 nF across R24, always fitted; D7 a 100 V 1 A Schottky; L1 33 µH shielded, at least 1.4 A saturation, 6 × 6 mm. C12 must be a 100 µF 10 V tantalum in case C (6032). If JLCPCB offers an aluminium electrolytic can for C12, reject it: it doesn't fit the pads.</li>
+<li>If a part shows as out of stock, use JLCPCB's global sourcing or parts pre-order for it. U2B, next to the battery terminal, is an empty footprint for a RECOM R-78HB5.0-0.5 module and is not in the BOM. It is a fallback in case the converter parts can't be had: it goes in instead of U2, L1, D7, C3, C12, C16, R24 and R25, never together with them.</li>
+<li>On the placement preview, check the rotation of every part, including the through-hole ones: pin 1 dots, diode bands and the square pins of the terminals and sockets must match the silkscreen. The radio module U7 has its pin-1 dot nearest the top-right corner of the board. The terminals' wire openings face the bottom edge. The CPL file already corrects the rotation of U2, U3, U4, U5, U6, Q1 to Q3 and C12 for JLCPCB's library, so these should all line up. U4 has no 3D model in JLCPCB's preview, so check its pin-1 dot by hand. Correct anything still wrong with the rotate button before you pay, and read the DFM report JLCPCB shows for the order.</li>
+</ol>
+<p><b>Other parts.</b> The full list is in <code>hardware/pcb/GenAutoStart_RevA_BOM.csv</code>. The next section lists what you fit yourself.</p>
+<p><b>3D printing:</b> PETG or ASA, 0.2 mm layers, 4 perimeters, 25 % infill, no supports. The STLs are in <code>hardware/enclosure/</code>; <code>GenAutoStart_RevA_print_plate.3mf</code> has all four parts laid out for a Bambu Lab X1 Carbon.</p>
+<ul>
+<li>Tray: print open side up.</li>
+<li>Lid: already face-down; print it as it is.</li>
+<li>Gland plate: prints flat. It has the 3 gland holes and the SMA antenna hole.</li>
+<li>USB door: the small shutter for the USB-C opening. Print it standing up, as the STL is oriented; it needs no supports.</li>
+</ul>
+<p>The STLs are made of overlapping solid blocks. Slicers merge them. If a print service reports multiple shells, accept its repair.</p>
+</section>
+
+<section id="parts">
+<h2>3. Parts you fit yourself</h2>
+<p>Everything on the board, through-hole parts included, comes fitted by JLCPCB. These are the lid parts and other off-board items. Buy them from Digi-Key, Mouser, LCSC or a module seller.</p>
+<table class="small">
+<tr><th>Part</th><th>Qty</th><th>Where</th><th>Notes</th></tr>
+<tr><td>Pre-wired JST XH 2.5 mm leads, 10 cm, plug on one end: 5-, 4-, 4- and 2-pin</td><td>1 set</td><td>lid harness</td><td>Plug at the board, bare wires soldered to the lid part, plus heat-shrink</td></tr>
+<tr><td>1.3" I2C OLED, SH1106, 4-pin (GND VCC SCL SDA), 35.4 × 33.5 mm</td><td>1</td><td>lid</td><td>Fitted pins toward the bottom, screwed through its 4 corner holes into the lid bosses with 4× M3×6 self-tapping screws. Only the SH1106 is supported</td></tr>
+<tr><td>EC11 rotary encoder with push switch, panel mount (M7 threaded bushing and nut), 6 mm D-shaft about 20 mm</td><td>1</td><td>lid</td><td>7.2 mm hole; plus a knob for a 6 mm D-shaft</td></tr>
+<tr><td>12 mm panel-mount momentary push button, normally open</td><td>1</td><td>lid</td><td>BACK button, 12.2 mm hole, nut underneath</td></tr>
+<tr><td>5 mm LEDs: 2 green (PWR, RUN), 1 red (FAULT), plus 3 plastic 5 mm LED panel holders</td><td>3</td><td>lid</td><td>6.2 mm holes</td></tr>
+<tr><td>IPEX (U.FL / IPEX-1) to SMA-female bulkhead pigtail, 15 cm, and a 433 MHz SMA antenna</td><td>1 each</td><td>gland plate</td><td></td></tr>
+<tr><td>PG7 cable glands (3–6.5 mm cable)</td><td>3</td><td>gland plate</td><td></td></tr>
+<tr><td>M3 self-tapping screws: 8× M3×6 (4 board, 4 OLED) and 4× M3×10 (lid). No inserts needed</td><td>4 each</td><td>box</td><td></td></tr>
+<tr><td>Inline 5×20 mm fuse holders, each with a 2 A ceramic time-delay fuse rated 400 V DC / 500 V AC (Littelfuse 0477002.MXP): one on the battery, one on the AC sense</td><td>1 each</td><td>at the tap points</td><td></td></tr>
+<tr><td>USB-C data cable</td><td>1</td><td>programming</td><td>The port sits just behind a 13 × 8 mm opening in the left wall</td></tr>
+</table>
+</section>
+
+<section id="assembly">
+<h2>4. Board assembly and power test</h2>
+<p>The board arrives with every part fitted, so there is nothing to solder. Check it over and test it on USB-C before you connect the battery. The bottom-left corner, inside the dashed line, is the mains zone: J14, R20–R23 and the input side of U5.</p>
+<figure><img src="../../docs/images/pcb_revA_top.png" style="width:88%"><figcaption>Top side, rendered from the Rev A Gerbers. White labels are printed on the board; blue labels name the parts that have no printed reference, for example F1, C16, R24, R25, U1 and U2. Mains zone bottom-left (dashed), terminals along the bottom edge, USB-C (J5) on the left edge, ESP32-S3 module (U1) at the top with the radio module (U7) to its right, the 5 V converter (U2, L1) between the battery and dry-contact terminals, and the four JST XH sockets for the lid parts: J8 OLED (top left), J9 encoder, J12 BACK and J13 LEDs (right).</figcaption></figure>
+<h3>Checks on arrival</h3>
+<ol>
+<li>All 75 parts are fitted, including the three screw terminals, the buzzer, the radio module U7 and the four JST XH sockets (J8, J9, J12, J13). The U2B position next to the battery terminal is meant to be empty.</li>
+<li>Sockets and terminals sit flat; terminal wire openings face the bottom edge.</li>
+<li>Look over both sides for solder bridges, especially in the mains zone, and check that no leads stick out more than about 2 mm under the mains zone.</li>
+</ol>
+<h3>Power test</h3>
+<ol>
+<li><b>USB-C only:</b> plug a USB-C cable into J5. The small red PWR light near the top edge comes on. Measure 3.3 V between the 3V3 and GND test pads, and about 4.7 V between 5V and GND.</li>
+<li>Your computer should see a new USB serial device (Espressif USB JTAG/serial) if the module is blank or already running MicroPython.</li>
+<li><b>Battery:</b> unplug USB. Connect 12–60 V to J1 (BAT+ on the left) through the 2 A inline fuse. Wire J1 first and fit the inline fuse last; on a bench supply, connect with the output off, then switch it on. The red light comes on and the 5V pad reads 4.5 to 5.0 V, which shows the on-board converter works. If it reads outside that, disconnect and don't go further.</li>
+<li>Test from 24 V up to your full battery voltage: the 5V pad stays at about 4.7 V and the 3V3 pad at 3.3 V.</li>
+<li>USB and battery can both be connected at once. Diodes D3 and D5 keep each supply from feeding the other. USB ground is joined to battery negative, so use a battery-powered laptop when both are connected (see Safety).</li>
+</ol>
+</section>
+
+<section id="enclosure">
+<h2>5. Enclosure and wiring</h2>
+<p>Everything on the front is mounted to the lid: OLED, knob, BACK button and three LEDs. Each lid part has its own locking JST XH lead that clicks into the board, so the lid comes off by unclipping four plugs. You add three field cables: AC sense, battery power and the dry contact. Nothing is wired to the generator itself; it is started and stopped by radio.</p>
+<figure><img src="../../docs/images/controller_closed.png" style="width:66%"><figcaption>Finished assembly: USB-C opening with its slide door on the left side, OLED behind the window, knob, red BACK button and the PWR, RUN and FAULT LEDs; cables leave through the gland plate, with the antenna between BATT and DRY.</figcaption></figure>
+<figure><img src="../../docs/images/usb_door.png" style="width:66%"><figcaption>USB-C slide door: closed (left), and pushed toward the lid to open the port (right).</figcaption></figure>
+<figure><img src="../../docs/images/controller_open.png" style="width:66%"><figcaption>Lid off: the four JST XH leads run from the sockets on the board to the OLED, encoder, button and LEDs on the lid. The thin black cable is the antenna pigtail from the radio module to the gland plate.</figcaption></figure>
+<h3>Mechanical</h3>
+<ol>
+<li>No inserts are needed: the lid screws (M3×10 self-tapping) go straight into the 2.6 mm pilot holes in the tray's corner bosses. Drive each one in once before fitting the lid to cut the thread, and don't overtighten (stop when snug).</li>
+<li>Screw the board onto the four standoffs with M3×6 screws, terminals toward the gland plate. The USB-C port lines up with the opening in the left wall.</li>
+<li>USB door: slide the printed door down into the two rails on the outside of the left wall, ridges facing out, until it stops on the bottom stop. It clicks shut over the USB-C opening. To plug in a cable, push it up toward the lid. Fit it before the lid: the lid covers the tops of the rails, so the door can't come out.</li>
+<li>Gland plate: fit the three PG7 glands and the SMA end of the antenna pigtail. From the left, as seen from inside: AC SENSE, BATT, ANTENNA, DRY. DRY sits below its terminal; BATT is about 4 mm right of J1 and AC SENSE about 7 mm right of J14, so the nuts clear each other and the side wall. Slide the plate into its slot. There is about 17 mm between the plate and the terminals (12 mm past the gland nuts) to route the cables.</li>
+<li>OLED: lay it face-down in its frame on the lid underside, pins toward the bottom (toward the knob, through the gap in the frame). It rests on four bosses at its corner holes. Screw it down with 4× M3×6 self-tapping screws through those holes, just snug: nothing presses on the parts on the back of the module. The firmware's <i>Screen upside down</i> setting (on by default) turns the picture the right way up.</li>
+<li>Knob and button: push the encoder up through its 7.2 mm hole and fit its nut on top, then the knob. Fit the 12 mm button from the top and tighten its nut underneath.</li>
+<li>LEDs: fit the three 5 mm LED holders in the 6.2 mm holes, then press in the LEDs from below: green PWR, green RUN, red FAULT, left to right.</li>
+<li>Antenna: press the pigtail's small IPEX plug straight down onto the round gold socket on the radio module (U7, top right of the board) until it clicks. Never pull it off by the cable.</li>
+<li>Lid harness (diagram below): solder the bare end of each JST XH lead to its lid part, one wire per labelled pin, and cover each joint with heat-shrink. Then click the plugs into J8 (OLED), J9 (encoder), J12 (BACK) and J13 (LEDs). For the LEDs, join the three long legs (anodes) to the +5V wire and give each short leg its own wire (PWR, RUN, FLT). The resistors are on the board.</li>
+<li>Wire J14, J1 and J2 as in the diagrams and table below.</li>
+</ol>
+<figure><img src="../../docs/images/wiring_lid.png"><figcaption>Lid harness. Go by the printed labels; module pin orders vary. On the encoder, link SW2 to C; the "+" pin on J9 is a spare.</figcaption></figure>
+<figure><img src="../../docs/images/wiring_system.png"><figcaption>System wiring. Thick lines are existing power wiring; the numbered thin lines are the three cables you add.</figcaption></figure>
+<figure><img src="../../docs/images/wiring_terminals.png"><figcaption>Inside the box: each cable enters through the gland below its terminal.</figcaption></figure>
+<table>
+<tr><th>Terminal</th><th>Connect to</th><th>Cable</th></tr>
+<tr><td>J14 AC L / AC N (mains)</td><td>Generator L1 and N where they land on the SP6548 AC input. 2 A ceramic time-delay fuse (0477002.MXP) in the L1 wire at the tap point. Its own gland</td><td>2-core 18 AWG, 300 V rated</td></tr>
+<tr><td>J1 BAT+ / BAT−</td><td>48 V battery bus, 2 A DC-rated ceramic fuse (0477002.MXP) near the battery</td><td>2-core 18–22 AWG</td></tr>
+<tr><td>J2 INV DRY</td><td>SP6548 dry contact NO and C (not NC), either way round</td><td>22–24 AWG twisted pair</td></tr>
+<tr><td>SMA</td><td>433 MHz antenna on the gland plate, between BATT and DRY, pointing down</td><td>IPEX pigtail from the radio module</td></tr>
+</table>
+<p>The AC sense is optional. Without it, leave J14 empty and set <i>AC sense leads</i> to <i>Not connected</i> (web Settings → This box). The box then can't confirm a start or stop.</p>
+<h3>AC sense wiring rules</h3>
+<ul>
+<li>Turn off the generator and isolate the inverter's AC input before tapping it.</li>
+<li>Route the AC pair through its own gland straight to J14. Tie it down so it can't move toward the low-voltage side.</li>
+<li>Close the lid before reconnecting power. Fasten it with four M3×10 screws, and mount the box with the glands pointing down.</li>
+</ul>
+</section>
+
+<section id="firmware">
+<h2>6. Firmware install (USB-C)</h2>
+<p>The firmware is MicroPython: seven Python files and the web page (<code>www.gz</code>) copied onto the module through the board's USB-C port. Nothing needs compiling, and the board can stay in its box with the lid on.</p>
+<ol>
+<li>Install Thonny (thonny.org) and plug a USB-C cable into J5.</li>
+<li>In Thonny, go to Tools → Options → Interpreter. Choose MicroPython (ESP32) and click Install or update MicroPython (esptool).</li>
+<li>Use the <b>Octal-SPIRAM</b> build, from a file. Thonny's variant list has no Octal-SPIRAM build for the ESP32-S3; its plain Espressif • ESP32-S3 can't use the module's 8 MB PSRAM, and the firmware then runs out of memory ("WiFi Out of Memory", random restarts, Wi-Fi dropping). Download the Octal-SPIRAM release .bin from micropython.org/download/ESP32_GENERIC_S3 (tested with <code>ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin</code>). In the install window click ≡ → Select local MicroPython image…, pick the file, choose the port and click Install.</li>
+<li>Copy the files: in Thonny, open View → Files. In the top (This computer) pane, go to the <code>firmware/</code> folder and select all eight files. Right-click → Upload to /. Upload is needed for <code>www.gz</code>, which isn't a text file.
+<ul>
+<li><code>main.py</code>: runs at power-on, starts everything else and runs the main loop, the watchdog, the memory check, the log, the chart history, guided setup, and backup and restore.</li>
+<li><code>gas_core.py</code>: the controller's logic: Automatically and Manually, start and stop tries, alarms, the exercise timer, settings, and the generators with their Predator, WEN and other-generator defaults.</li>
+<li><code>gas_hw.py</code>: the board's hardware: OLED, knob, buttons, LEDs, buzzer, AC sense, the dry-contact input, and the radio jobs (learn, send, make codes).</li>
+<li><code>gas_ui.py</code>: the OLED screens and menus you use with the knob and buttons.</li>
+<li><code>gas_web.py</code>: Wi-Fi (your home network, or the controller's own hotspot), the web page and the data it asks for.</li>
+<li><code>www.gz</code>: the web page itself, compressed, with its font and icons built in.</li>
+<li><code>rf_proto.py</code>: reads and builds the 433 MHz remote codes; used to copy a remote and to make a new remote ID.</li>
+<li><code>cc1101.py</code>: the low-level driver for the CC1101 radio chip in the E07 module.</li>
+</ul>
+The controller makes its own files (<code>config.json</code>, <code>profiles.json</code>, <code>stats.json</code>, <code>history.json</code> and <code>log.txt</code>) on first boot.</li>
+<li>Close Thonny and power cycle (or press RESET). The OLED shows the Status page, and History (on the box or the web page) says <code>Box started: firmware 1.1.0 (power on), no generator</code>.</li>
+</ol>
+<h3>Upgrading from 1.0.0</h3>
+<p>Download a backup first (1.0.0 web Settings → Download backup). Then upload the eight files as in step 4, replacing the old ones, and power cycle. Your settings, generator profiles and remote codes are kept and converted on the first boot: OFF mode becomes Manually, the buzzer setting becomes the two beep settings, and the screen type setting is dropped. If anything looks wrong, Restore takes the 1.0.0 backup too.</p>
+<p><b>Check the build.</b> In Thonny's Shell, <code>import os, gc; print(os.uname().machine, gc.mem_free())</code> must show Octal-SPIRAM and about 8,000,000. About 120,000 means the plain build is on it: download a backup (web Settings), reinstall from the .bin, copy the 8 files back and restore the backup. Reinstalling erases the board's files.</p>
+<p><b>If Install can't connect</b> ("Write timeout", port busy): the chip must be in download mode. In download mode it is a different USB device (303A:1001) and may get a new COM number: pick that port. Command-line alternative from Thonny's Tools → Open system shell: <code>python -m esptool --port COMx write-flash 0 "&lt;path to the .bin&gt;"</code>.</p>
+<p>If the port doesn't appear or the install fails, put the module into its bootloader by hand. RESET (SW1) and BOOT (SW2) are small push buttons on the board, labelled on the silkscreen; take the lid off to reach them.</p>
+<ol>
+<li>Press and hold BOOT.</li>
+<li>Tap RESET, or unplug and replug USB.</li>
+<li>Release BOOT. The board is now in download mode; run the install again.</li>
+<li>Afterwards, tap RESET once (or replug USB) to run the new firmware.</li>
+</ol>
+<h3>Wi-Fi and the web page</h3>
+<ul>
+<li><b>First boot:</b> the controller creates a Wi-Fi network called <code>GenAutoStart</code> (password <code>generator</code>). Join it and open <code>http://192.168.4.1</code>. Home warns that the PIN and the Wi-Fi password are the factory ones. In Settings, set a new box Wi-Fi password and PIN (each typed twice; the PIN 1234 is asked for first). The box restarts after the Wi-Fi password change. From then on, anyone on this Wi-Fi can use the page with no PIN: the Wi-Fi password is the protection.</li>
+<li><b>Home Wi-Fi:</b> Settings → Home Wi-Fi, enter the network and password. The box restarts and joins it; the box's About screen shows the IP address. On your home network, open the page and enter the PIN once: the browser stays logged in until you tap Lock or the PIN or box Wi-Fi password changes.</li>
+<li><b>If home Wi-Fi fails:</b> after 30 s the controller brings its own network back up so you can still reach it.</li>
+<li><b>What the page shows:</b> everything, refreshing once a second. Anyone can see it; changing anything needs the PIN (or the box's own Wi-Fi with a changed password). Passwords are never sent to the page. <code>/api/status</code> returns the same data as JSON (for example for Home Assistant).</li>
+</ul>
+<h3>Good to know</h3>
+<ul>
+<li><b>Safe mode:</b> hold BACK (or press the knob) while powering up. The controller stays in the REPL so Thonny can edit files; the watchdog starts only 20 s after boot. Saving files from Thonny stops a running controller: close Thonny and power cycle afterwards, not Ctrl-D. Thonny's Stop keeps the watchdog fed so the connection stays; its Run button soft-reboots, and the board then restarts about 8 s later ("Connection lost – EOF"), which is harmless.</li>
+<li><b>Saved files:</b> <code>config.json</code>, <code>profiles.json</code> (the generators with their remote codes), <code>stats.json</code>, <code>history.json</code> (the day chart, saved every 15 min) and <code>log.txt</code> survive power loss. Backup, restore and the three resets are described in the user manual; keep a current backup.</li>
+<li><b>Knob backwards?</b> Set <i>Knob direction</i> to reversed. <b>Picture upside down?</b> Change <i>Screen upside down</i>.</li>
+</ul>
+<h3>GPIO map</h3>
+<table>
+<tr><th>Function</th><th>GPIO</th><th>Function</th><th>GPIO</th></tr>
+<tr><td>Battery voltage (ADC)</td><td>9</td><td>OLED SDA / SCL</td><td>5 / 6</td></tr>
+<tr><td>AC sense</td><td>4</td><td>Encoder A / B / switch</td><td>42 / 41 / 40</td></tr>
+<tr><td>Dry contact</td><td>48</td><td>BACK button</td><td>39</td></tr>
+<tr><td>Buzzer</td><td>47</td><td>CC1101 CSN / MOSI / SCK / MISO</td><td>10 / 11 / 12 / 13</td></tr>
+<tr><td>RUN LED / FAULT LED</td><td>38 / 2</td><td>CC1101 GDO0 / GDO2</td><td>14 / 21</td></tr>
+<tr><td>USB D− / D+</td><td>19 / 20</td><td>BOOT / EN</td><td>0 / reset pin</td></tr>
+</table>
+</section>
+
+<section id="commission">
+<h2>7. Generator, inverter and commissioning</h2>
+<p>The controller copies your generator's remote once and then transmits its codes on 433.92 MHz. Next you set the SP6548 so its dry contact means "start the generator". Finally you run the tests with someone watching the generator.</p>
+<h3>1. Add the generator (about 2 minutes)</h3>
+<p>On the generator: fuel available, Economy (ESC) switch OFF, Engine/Battery switch ON. Then follow the web page's guided setup: Generators → Add a generator, pick the make, press each remote button twice about a foot from the box, test Start and Stop, and save (user manual, section 5). The box's menu has the same steps (Menu → Generators → Add generator).</p>
+<ul>
+<li><b>Each button needs two clean presses</b> so the box can check the code repeats. If it says the press was unclear, hold the remote a little closer and try again.</li>
+<li><b>"Changes its code every press":</b> that remote uses rolling codes and can't be copied. Pair a 1527 learning-code fob (DieseRC) to the generator and copy that, or make a new remote ID (below).</li>
+<li><b>Nothing heard:</b> antenna fitted, and its IPEX plug clicked onto the radio module? If the CC1101 isn't answering, the web page's Home shows a radio problem and History says <code>Radio module not found</code>: look for a soldering fault at U7.</li>
+</ul>
+<h3>2. No remote? A new remote ID and pairing</h3>
+<p>For a Predator or WEN with no working remote, the setup offers <i>No remote? Make a new remote ID</i>. The box makes up its own remote ID with that generator's known button codes (Predator: ON 0100, OFF 1000, 343/1065 µs EV1527, read from a working 1527 fob), then you pair it once:</p>
+<ol>
+<li><b>Predator:</b> set the Engine/Battery switch to ON, then hold the Engine Start/Stop switch for 10 seconds, until its light flashes green. Tap <i>Connect</i> while it is flashing: the box sends Start for 2.5 s.</li>
+<li><b>WEN:</b> set the battery switch to ON, then press the remote pairing button once; the start/stop button flashes red once and you have 5 seconds. Tap <i>Connect</i>: the box sends ON and OFF together for 1 s, as if both remote buttons were pressed. The WEN's start/stop button flashes red 4 times when pairing worked.</li>
+</ol>
+<div class="warn"><b>Careful:</b> the Predator keeps only one remote, so pairing a new ID makes it forget your handheld one. The WEN may also forget it. Download a backup first.</div>
+<p>One remote ID paired to two generators starts both together. To drive two generators from one controller, add each as its own generator (each new ID is different); the controller runs one at a time, the one in use. Start presses must match the receiver: 2 for the Predator, 1 for the WEN and other receivers that start on a single press. Stop needs one press. These are set by the make and can be changed under the generator's timing.</p>
+<h3>3. SP6548 settings (48 V model)</h3>
+<table>
+<tr><th>Program</th><th>Set to</th><th>Why</th></tr>
+<tr><td>01 Output source priority</td><td>SBU</td><td>In SBU mode the dry contact follows Programs 12/13</td></tr>
+<tr><td>12 Start voltage</td><td>e.g. 47.0 V (range 44–51, default 46)</td><td>Battery voltage that closes NO–C, i.e. requests the generator</td></tr>
+<tr><td>13 Stop voltage</td><td>e.g. 53.5 V (range 48–62, default 54)</td><td>Voltage (or float) that opens the contact</td></tr>
+<tr><td>03 AC input range</td><td>Appliances (90–280 V)</td><td>Recommended for generators</td></tr>
+<tr><td>AC charge current</td><td>Keep total generator load under ~3.5 kW</td><td>The Predator is rated 3900 W running on gasoline and 3600 W on LP</td></tr>
+</table>
+<p>The Predator manual asks for about 5 minutes at no load after each start, so keep the AC charge current moderate.</p>
+<h3>4. Commissioning tests</h3>
+<ol>
+<li><b>AC sense:</b> start the generator by hand. Home's Generator power chart shows about 60 Hz within a few seconds and Home says it is running (it was already running). Stop it by hand; the chart drops to none.</li>
+<li><b>Start:</b> Home → Start (or Menu → Start generator). Home shows Starting, then Running once the power has been seen for 10 s.</li>
+<li><b>Stop:</b> Home → Stop. Home shows Stopping, then <i>Generator is off</i>.</li>
+<li><b>Dry contact:</b> temporarily set the minimum run to 0. Short J2, or raise Program 12 above the battery voltage. Home says the inverter is asking, counts down the start delay (10 s), and the generator starts. Remove the short: it stops after the stop delay (10 s). Restore the minimum run.</li>
+<li><b>Exercise:</b> Home → Run now. It runs 5 min and stops; Home then shows the next exercise run 9 h away (or your setting).</li>
+<li><b>Alarm:</b> with the generator's Engine switch OFF, tap Start. The box tries 3 times, resting 20 s between tries, then raises the alarm: the red FAULT light blinks, the buzzer sounds every 15 s, and it makes no further attempts. BACK on the box silences it; Clear alarm (web Home or Menu) clears it.</li>
+<li><b>Panel and web agree:</b> open the page from the IP on the box's About screen and check Home matches the box's Status page.</li>
+</ol>
+<p>Then download a backup (Settings → Backup) and keep it somewhere safe.</p>
+</section>
+
+<section id="trouble">
+<h2>8. Troubleshooting</h2>
+<p>The user manual has the everyday checks. These are the ones that need the lid off or a meter.</p>
+<table>
+<tr><th>Symptom</th><th>Check</th></tr>
+<tr><td>No red light; the supply shows 0 mA</td><td>Battery wires on the wrong J1 screw (BAT+ is the left one), or F1 blown: measure both pads of F1, just above the BAT+ screw; battery voltage on one and 0 V on the other means it has blown. Replace it with a 1 A slow-blow 1206 fuse (Littelfuse 0468001.NRHF)</td></tr>
+<tr><td>Alarm: didn't start after 3 tries</td><td>Fuel and oil; Engine/Battery switch ON; receiver shut down after 12 h without a start (cycle the switch OFF→ON); CO shutdown (start by hand once); radio range</td></tr>
+<tr><td>Starts, but the controller says it didn't</td><td>Home's Generator power shows none while running? Check the AC fuse, its holder and the J14 wiring: about 120 V should be across J14</td></tr>
+<tr><td>Teaching the remote hears nothing</td><td>Antenna fitted, and the IPEX plug clicked onto the radio module? Hold the remote closer</td></tr>
+<tr><td>"Changes its code every press"</td><td>That remote can't be copied. Pair a 1527 learning-code fob (DieseRC) to the generator and copy that, or make a new remote ID and pair it</td></tr>
+<tr><td>Radio works close by but not from the box</td><td>Move the antenna clear of metal, use a longer pigtail, or mount the box nearer the generator</td></tr>
+<tr><td>Starts, then stops on its own</td><td>Overload when the inverter starts charging: lower the AC charge current</td></tr>
+<tr><td>Never starts on low battery</td><td>Home's Inverter chart never shows it asking: check J2 to NO/C, Program 01 = SBU, Program 12</td></tr>
+<tr><td>Battery voltage reads a little off</td><td>Adjust <i>Battery reading</i> until Home matches your meter</td></tr>
+<tr><td>Battery voltage reads 0</td><td>Running on USB-C only; connect the battery to J1</td></tr>
+<tr><td>No USB port on the computer</td><td>Try another (data-capable) cable, then the BOOT/RESET bootloader steps</td></tr>
+<tr><td>Web page unreachable</td><td>Join the GenAutoStart network (192.168.4.1), or read the IP on the box's About screen</td></tr>
+<tr><td>Web page blank or half drawn</td><td><code>www.gz</code> missing or not uploaded whole: upload it again with Thonny's Files view (Upload to /)</td></tr>
+<tr><td>Restarts on its own, Wi-Fi drops</td><td>Plain MicroPython build without PSRAM: check <code>gc.mem_free()</code> (about 8,000,000 needed) and reinstall the Octal-SPIRAM .bin. History's <i>Box started</i> line says why it restarted: power on (supply, J1 wires, fuse holder), watchdog, reset/crash</td></tr>
+<tr><td>Screen frozen, knob dead after loading files</td><td>Thonny stopped the controller: close Thonny and power cycle</td></tr>
+</table>
+</section>
+
+<section id="safety">
+<h2>9. Safety and testing status</h2>
+<p>An automatically started generator can start at any time without warning. The box also has 120 V from the generator line inside it. Treat both as live whenever anything is connected. The box is for dry indoor locations only: it is not sealed against rain or dust.</p>
+<ul>
+<li><b>Mains sense:</b> only J14, R20–R23 and the input side of U5 carry mains voltage. They sit inside the dashed zone, at least 6.8 mm (top) and 5.3 mm (bottom) from all other copper, with a milled slot under U5. Fuse the AC-sense tap at 2 A (0477002.MXP) and use 300 V-rated wire. Never open the lid with the generator line connected.</li>
+<li><b>USB-C:</b> USB ground is joined to battery negative. Whenever the battery is connected, use a laptop running on its own battery (not plugged into a charger), or unplug J1 first. Never plug a computer into J5 while J14 is wired to a live generator line.</li>
+<li><b>Before servicing the generator</b> (fuel, oil): set the controller to Manually and turn the generator's Engine/Battery switch OFF.</li>
+<li><b>Generator placement:</b> outdoors, at least 20 ft from the house, exhaust pointed away. After a CO shutdown, remote start stays disabled until the generator is started another way.</li>
+<li><b>Battery lead:</b> fuse it at 2 A near the battery, with a fuse rated for DC (a ceramic 5×20 mm such as Littelfuse 0477002.MXP, 400 V DC); a glass 250 V AC fuse may not break a battery short.</li>
+<li><b>Radio:</b> the controller transmits on the same 433.92 MHz band, at low power, as the original remote. Use it only with your own equipment.</li>
+<li><b>No warranty:</b> you build and use this at your own risk. It is not affiliated with or endorsed by Harbor Freight (Predator), WEN or SunGold Power.</li>
+</ul>
+<p><b>Testing status.</b> Prototype boards with this layout (only the silkscreen text differs) have been built by JLCPCB and powered: the 5 V and 3.3 V rails hold from 24 to 52 V in. Firmware 1.0.0 on the Octal-SPIRAM MicroPython runs on them with the display, Wi-Fi, radio learning, generator profiles and backup confirmed, and copying the remote has started both a Predator 5000 and a WEN DF452iX. <b>Firmware 1.1.0 has so far been tested only on the desktop test bench</b> (the real firmware on simulated hardware, a simulated Predator and inverter); it still needs trying on a board. Not yet tried on a generator: pairing a new remote ID to a WEN.</p>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Design rules (clearance, connectivity)</td><td>Pass: smallest gap 0.187 mm top, 0.200 mm bottom; no shorts or open nets</td></tr>
+<tr><td>Mains isolation</td><td>Pass: 6.83 mm top, 5.28 mm bottom (needs 5.0 mm)</td></tr>
+<tr><td>Gerbers re-rendered against the design</td><td>Identical (0 pixels differ)</td></tr>
+<tr><td>Firmware desktop tests (controller, radio decoding, web API, front panel, web page in a browser)</td><td>All pass</td></tr>
+<tr><td>Enclosure meshes</td><td>No mesh errors</td></tr>
+</table>
+<p>Not yet measured: ripple and heating of the 5 V converter (U2) under full load, and radio range in other installations.</p>
+<p><b>Run every commissioning test before trusting the controller unattended.</b></p>
+<p class="small-note">Sources: Predator 70143 owner's manual · Predator 71367 manual (remote FCC ID) · FCC ID 2BBZS-B06618 · SunGold SP6548 user manual · ESP32-S3-WROOM-1 datasheet · LTV-814 datasheet · MicroPython esp32 module (RMT)</p>
+</section>
+</body>
+</html>

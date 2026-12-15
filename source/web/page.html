@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAutoStart</title>
+<style>
+/*@@FONTS@@*/
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111214,#ececed);--mute:light-dark(#62656b,#9a9da3);--line:light-dark(#d9dbde,#2e3135);--soft:light-dark(#f2f3f4,#25282c);--acc:#ff4f00;--accInk:light-dark(#c23a00,#ff8a4d);--accSoft:light-dark(#ffe9df,#3a2216);--bad:light-dark(#c4281c,#ff7a6e);--badSoft:light-dark(#fde8e6,#3a1d1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 10px}
+a{color:var(--accInk)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.page{max-width:520px;margin:0 auto;padding:16px}
+@media(max-width:560px){.page{padding:0}.dev{border-radius:0;border:0}}
+.dev{background:var(--card);border-radius:22px;border:1px solid var(--line);overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+.bar b{font-size:17px;flex:1}
+.pill{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute);font-weight:500}
+.pill.run{background:var(--accSoft);color:var(--accInk)}.pill.bad{background:var(--badSoft);color:var(--bad)}
+.lock{min-height:36px;padding:0 10px;font-size:13px;display:flex;align-items:center;gap:4px}
+.tabs{display:flex;gap:4px;padding:0 12px 10px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs a{text-decoration:none;color:var(--mute);font-size:14px;padding:8px 12px;border-radius:8px;white-space:nowrap;font-weight:500}
+.tabs a.on{background:var(--soft);color:var(--ink)}
+#view{padding:18px 16px 24px;min-height:560px}
+.hero{text-align:center;padding:6px 0 20px}
+.orb{width:84px;height:84px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:var(--soft);font-size:38px;color:var(--mute)}
+.orb.run{background:var(--acc);color:#fff}.orb.go{background:var(--accSoft);color:var(--accInk)}.orb.bad{background:var(--badSoft);color:var(--bad)}
+.orb.go i{animation:spin 1.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.hero h2{font-size:24px;margin:0;line-height:1.2;font-weight:700}
+.hero p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.r2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.big{min-height:54px;font-size:17px;font-weight:500;width:100%}
+.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.go-b{background:var(--acc);color:#fff;border-color:var(--acc)}
+.danger{color:var(--bad)}
+.lab{font-size:13px;color:var(--mute);margin:20px 0 6px;font-weight:500}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0;line-height:1.45}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;font-size:15px;background:transparent}
+.seg button.on{background:var(--ink);color:var(--card)}
+.card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--card);width:100%;text-align:start}
+.card i.ic{font-size:22px;color:var(--mute)}
+.card .t{flex:1}.card .t div:first-child{font-weight:500}.card .t div+div{font-size:13px;color:var(--mute)}
+.card.btn:hover{background:var(--soft)}
+.bdg{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--mute);font-weight:500;white-space:nowrap}
+.bdg.acc{background:var(--accSoft);color:var(--accInk)}.bdg.bad{background:var(--badSoft);color:var(--bad)}
+.lnk{border:0;background:none;color:var(--accInk);padding:0;min-height:36px;font-size:15px;font-weight:500}
+.back{border:0;background:none;padding:0;min-height:36px;color:var(--mute);display:flex;align-items:center;gap:4px}
+.dots{display:flex;gap:6px;margin-bottom:16px}.dots span{flex:1;height:4px;border-radius:2px;background:var(--line)}.dots span.on{background:var(--acc)}
+.wh{font-size:20px;font-weight:700;margin:0 0 4px;line-height:1.25}
+.step{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;font-size:15px}
+.step b{width:24px;height:24px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.sen{font-size:16px;line-height:2.3;margin:0}
+.sen input{width:64px;text-align:center;padding:4px 6px}
+.sw{display:flex;align-items:center;gap:12px;padding:10px 0}
+.sw span{flex:1}
+.tog{width:52px;min-height:30px;height:30px;border-radius:99px;padding:0;position:relative;background:var(--line);border:0;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.tog.on{background:var(--acc)}.tog.on::after{left:25px}
+.sh{font-size:18px;font-weight:700;margin:28px -16px 12px;padding:16px 16px 0;border-top:8px solid var(--soft)}
+.sh.first{margin-top:0;border-top:0;padding-top:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{background:var(--soft);border-radius:12px;padding:12px}
+.tile div:first-child{font-size:13px;color:var(--mute)}.tile div+div{font-size:24px;font-weight:700}
+.log{font-size:14px;border-top:1px solid var(--line);margin-top:8px}
+.log div{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.log span{color:var(--mute);font-variant-numeric:tabular-nums;flex:none;white-space:nowrap;min-width:6.5em}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv span:first-child{color:var(--mute)}
+.kv input,.kv select{width:110px;padding:4px 8px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mute);margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.note.bad{background:var(--badSoft);color:var(--bad)}
+textarea{width:100%;min-height:120px}
+#offline{position:fixed;left:0;right:0;top:0;display:none;align-items:center;justify-content:center;gap:8px;padding:10px 14px;background:var(--bad);color:#fff;font-size:14px;z-index:12}
+</style>
+</head>
+<body>
+<div id="offline"><span id="offmsg">Can't reach the box. Check you're on its Wi-Fi.</span></div>
+<div class="page">
+<section class="dev" aria-label="GenAutoStart">
+<div class="bar"><b id="bname">GenAutoStart</b><span class="pill" id="pill">Off</span><button class="lock" id="lockb"></button></div>
+<nav class="tabs" id="tabs"><a href="#home">Home</a><a href="#gens">Generators</a><a href="#prefs">Settings</a><a href="#history">History</a></nav>
+<div id="view"></div>
+</section>
+</div>
+<div id="dlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;align-items:center;justify-content:center;padding:16px"><div id="dbox" style="background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:380px"></div></div>
+<div id="toast" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;font-size:15px;display:none;z-index:11;max-width:90vw"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MK={
+ pred:{label:'Predator 5000',btn:['0100','1000'],short:343,long:1065,
+  pair:"Hold the generator's Engine Start/Stop switch for 10 seconds, until its light flashes green.",
+  tap:'Tap Connect while it is flashing. The box sends Start for 2.5 seconds.',
+  t:{start_press:2,stop_press:1,start_ms:500,stop_ms:500,gap_ms:1500,start_wait_s:30,stop_wait_s:30}},
+ wen:{label:'WEN DF452iX',btn:['0001','0010'],short:337,long:945,
+  pair:"Press the pairing button on the generator.",
+  tap:'Tap Connect within 5 seconds. The box sends On and Off together for 1 second.',
+  t:{start_press:1,stop_press:1,start_ms:500,stop_ms:500,gap_ms:1500,start_wait_s:120,stop_wait_s:30}},
+ custom:{label:'Other generator',btn:['0001','0010'],short:350,long:1050,pair:null,tap:null,
+  t:{start_press:1,stop_press:1,start_ms:500,stop_ms:500,gap_ms:1500,start_wait_s:60,stop_wait_s:30}}
+};
+const SRC={none:'No codes yet',own:'Its own remote ID from this box',clone:'A copy of your handheld remote',learned:'Learned from your handheld remote'};
+const dur=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m '+(s%60)+'s';return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'};
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2200)}
+const WHY={inv:'the inverter asked for power',test:'exercise run',you:'you started it',ext:'it was already running'};
+
+function dlg(html,bind){$('#dbox').innerHTML=html;$('#dlg').style.display='flex';bind&&bind();const f=$('#dbox input');f&&f.focus()}
+function close(){$('#dlg').style.display='none'}
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')close()});
+function ask(o,ok){
+ dlg(`<p class="wh">${esc(o.title)}</p>${o.body?`<p class="hint" style="margin:0 0 12px">${o.body}</p>`:''}${o.input!=null?`<input id="dIn" style="width:100%;margin-bottom:6px" ${o.type?`type="${o.type}"`:''} value="${esc(o.input)}" placeholder="${esc(o.ph||'')}" autocomplete="off">`:''}${o.input2!=null?`<input id="dIn2" type="password" style="width:100%;margin-bottom:6px" value="${esc(o.input2)}" placeholder="${esc(o.ph2||'')}" autocomplete="off">`:''}${o.input3!=null?`<input id="dIn3" type="password" style="width:100%;margin-bottom:6px" value="${esc(o.input3)}" placeholder="${esc(o.ph3||'')}" autocomplete="off">`:''}${o.show?`<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="dShow" style="width:18px;height:18px;min-height:0"> Show what I typed</label>`:''}<p id="dErr" class="danger" style="font-size:13px;margin:0 0 8px;min-height:1em"></p><div class="r2"><button id="dNo">Cancel</button><button id="dOk" class="${o.danger?'go-b':'pri'}">${esc(o.ok||'OK')}</button></div>`,()=>{
+  $('#dNo').onclick=close;
+  const sh=$('#dShow');if(sh)sh.onchange=()=>['#dIn','#dIn2','#dIn3'].forEach(q=>{const f=$(q);if(f&&(f.type==='password'||f.dataset.pw)){f.dataset.pw=1;f.type=sh.checked?'text':'password'}});
+  const go=()=>{const v=$('#dIn')?$('#dIn').value:null,v2=$('#dIn2')?$('#dIn2').value:null,v3=$('#dIn3')?$('#dIn3').value:null;const err=ok(v,v2,v3);if(err){$('#dErr').textContent=err}else close()};
+  $('#dOk').onclick=go;$('#dbox').onkeydown=e=>{if(e.key==='Enter')go();if(e.key==='Escape')close()};
+  $('#dbox').oninput=()=>$('#dErr').textContent='';
+ })}
+const blindAC=()=>S.cfg.detect==='BLIND';
+const hzTxt=()=>blindAC()?'Not connected':R.hz>0?R.hz.toFixed(1)+' Hz':'None';
+
+function chart(H,lo,hi,gv,gl,lab,ticks,fmt){
+ const n=60,L=40,w=300,h=80,pw=w-L,y=v=>v<=0?h-4:h-4-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*(h-12);
+ ticks=ticks||[lo,(lo+hi)/2,hi];fmt=fmt||(v=>v);
+ const pts=H.slice(-n).map((v,i,a)=>`${(w-(a.length-1-i)*(pw/(n-1))).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${lab}, last 60 seconds" style="display:block">
+ <rect x="${L}" y="0" width="${pw}" height="${h}" rx="6" fill="var(--soft)"/>
+ ${ticks.map(v=>`<line x1="${L}" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-5}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${fmt(v)}</text>`).join('')}
+ ${gv!=null?`<line x1="${L}" x2="${w}" y1="${y(gv)}" y2="${y(gv)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`:''}
+ ${pts?`<polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>`:''}</svg><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:2px 0 0 13%"><span>60 s ago</span><span>now</span></div>`;
+}
+const RG={m:{n:60,lab:'60 s ago',sec:1},h:{n:60,lab:'1 h ago',sec:60},d:{n:96,lab:'24 h ago',sec:900}};
+function bchart(H,lo,hi,lab,ticks,fmt,r){
+ const n=RG[r].n,L=40,w=300,h=80,pw=w-L,y=v=>v<=0?h-4:h-4-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*(h-12),x=(i,a)=>(w-(a.length-1-i)*(pw/(n-1))).toFixed(1);
+ const a=H.slice(-n);
+ const band=a.length>1?`<polygon points="${a.map((p,i)=>x(i,a)+','+y(p[2]).toFixed(1)).join(' ')} ${a.map((p,i)=>x(i,a)+','+y(p[0]).toFixed(1)).reverse().join(' ')}" fill="var(--acc)" opacity=".18"/>`:'';
+ const line=a.length?`<polyline points="${a.map((p,i)=>x(i,a)+','+y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>`:'';
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${lab}, ${RG[r].lab.replace(' ago','')}" style="display:block"><rect x="${L}" y="0" width="${pw}" height="${h}" rx="6" fill="var(--soft)"/>
+ ${ticks.map(v=>`<line x1="${L}" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-5}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${fmt(v)}</text>`).join('')}${band}${line}</svg>
+ <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:2px 0 0 13%"><span>${RG[r].lab}</span>${a.length<2?'<span>Collecting, first point soon</span>':''}<span>now</span></div>`;
+}
+function rqchart(){
+ const r=R.range,n=RG[r].n,L=40,w=300,h=56,pw=w-L,y=v=>h-4-v*(h-12),
+  a=r==='m'?(R.rqH||[]):(R.hist.rq||[]).map(p=>p[1]),x=i=>(w-(a.length-1-i)*(pw/(n-1)));
+ let d='';if(a.length){d=`M${x(0).toFixed(1)},${y(0)}`;a.forEach((v,i)=>{const x0=x(i)-(i?pw/(n-1):0);d+=` L${Math.max(L,x0).toFixed(1)},${y(v).toFixed(1)} L${x(i).toFixed(1)},${y(v).toFixed(1)}`});d+=` L${x(a.length-1).toFixed(1)},${y(0)} Z`}
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Inverter asking for power, ${RG[r].lab.replace(' ago','')}" style="display:block"><rect x="${L}" y="0" width="${pw}" height="${h}" rx="6" fill="var(--soft)"/>
+ <text x="${L-5}" y="${y(1)+4}" font-size="11" text-anchor="end" fill="var(--mute)">Asking</text><text x="${L-5}" y="${y(0)+4}" font-size="11" text-anchor="end" fill="var(--mute)">Not</text>
+ <line x1="${L}" x2="${w}" y1="${y(1)}" y2="${y(1)}" stroke="var(--line)"/><line x1="${L}" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>
+ ${d?`<path d="${d}" fill="var(--acc)" opacity=".35"/><path d="${d.replace(/ Z$/,'')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>`:''}</svg>
+ <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:2px 0 0 13%"><span>${RG[r].lab}</span>${a.length<2?'<span>Collecting, first point soon</span>':''}<span>now</span></div>${r==='m'?'':'<div style="font-size:12px;color:var(--mute);margin:2px 0 0 13%">Height shows how much of each '+(r==='h'?'minute':'15 minutes')+' it was asking.</div>'}`;
+}
+const spark=()=>R.range==='m'?chart(R.hzH,0,70,null,'','AC frequency',[0,20,40,60],v=>v+' Hz'):bchart(R.hist.hz,0,70,'AC frequency',[0,20,40,60],v=>v+' Hz',R.range);
+function stateInfo(){
+ const g=gen(),c=S.cfg;
+ if(!g)return{p:'Not set up',pc:'',o:'',i:'ti-plus',h:'No generator yet',s:'Add your generator to get started.'};
+ const t=g.t;
+ switch(R.st){
+  case 'STARTING':return{p:'Starting',pc:'run',o:'go',i:'ti-loader-2',h:'Starting',s:`Try ${R.tr} of ${c.tries}: ${WHY[R.why]}`};
+  case 'RETRY':return{p:'Starting',pc:'run',o:'go',i:'ti-loader-2',h:"Didn't start yet",s:`Trying again in ${dur(c.retry_wait_s-R.stT)}`};
+  case 'RUNNING':{if(c.detect==='BLIND')return{p:'Started',pc:'run',o:'run',i:'ti-bolt',h:'Started (not confirmed)',s:`Start sent ${dur(R.runT)} ago. Without AC sense the box can't tell if it is really running.`};let s=WHY[R.why];s=s[0].toUpperCase()+s.slice(1);if(R.why==='test')s=`Exercise run, stops in ${dur(c.ex_run_m*60-R.runT)}`;else if(R.why==='inv'&&R.offT>0)s=`Inverter is done. Stopping in ${dur(Math.max(c.req_off_s-R.offT,c.min_run_m*60-R.runT))}`;else if(R.why==='you')s='You started it. Tap Stop when you are done.';return{p:'Running',pc:'run',o:'run',i:'ti-bolt',h:`Running for ${dur(R.runT)}`,s}}
+  case 'STOPPING':return{p:'Stopping',pc:'run',o:'go',i:'ti-loader-2',h:'Stopping',s:R.str>1?`Stop try ${R.str} of ${c.tries}: still running`:'Sent Stop. Waiting for power to go off'};
+  case 'FAULT':return{p:'Needs attention',pc:'bad',o:'bad',i:'ti-alert-triangle',h:'Needs attention',s:R.fmsg};
+  default:{let s=S.mode==='auto'?'Ready. Starts when the inverter asks for power.':'Ready. Starts only when you tap Start.';if(!g.paired)s='Not connected yet. Go to Generators to connect it.';else if(S.mode==='auto'&&R.req)s=`Inverter is asking for power. Starting in ${dur(c.req_on_s-R.reqT)}`;return{p:'Off',pc:'',o:'',i:'ti-power',h:'Generator is off',s}}
+ }
+}
+function hero(){const x=stateInfo();return `<div class="orb ${x.o}"><i class="ti ${x.i}" aria-hidden="true"></i></div><h2>${esc(x.h)}</h2><p>${esc(x.s)}</p>${gen()?'':`<button class="big pri" data-a="addhome" style="margin-top:14px">Add a generator</button>`}${R.st==='FAULT'&&S.cfg.beep_alarm&&!R.mute?`<p style="font-size:13px;color:var(--bad)"><i class="ti ti-volume" aria-hidden="true"></i> Alarm sounding every 15 s</p>`:''}${R.st==='FAULT'?`<button class="lnk" data-a="clear" style="margin-top:6px">Clear and try again later</button>`:''}`}
+function hv(){
+ const c=S.cfg;
+ return{
+  acs:blindAC()?'AC sense not connected':R.hz>0&&R.st==='STARTING'?`Confirming on, ${Math.min(c.run_conf_s,Math.floor(R.confT))} of ${c.run_conf_s} s`:R.hz<=0&&(R.st==='RUNNING'||R.st==='STOPPING')?`Confirming off, ${Math.min(c.off_conf_s,Math.floor(R.offC))} of ${c.off_conf_s} s`:'',
+  acv:hzTxt(),bats:'',batv:R.vbat.toFixed(1)+' V',
+  invs:R.req&&S.mode!=='auto'?'Ignored while set to Manually':'',invv:R.req?'Asking for power':'Not asking',
+  exs:!gen()?'Once a generator is added':S.mode==='manual'?'None while set to Manually':c.ex_en?(R.st==='IDLE'?'in '+dur(R.nextEx):'after this run'):'Exercise runs are off'};
+}
+function xcard(k,ic,title){
+ return `<div class="card" style="display:block"><div style="display:flex;align-items:center;gap:12px"><i class="ti ${ic} ic" aria-hidden="true"></i><span class="t"><div>${title}</div><div id="${k}s"></div></span><span id="${k}v" style="font-weight:700;font-variant-numeric:tabular-nums"></span></div><div id="${k}x" style="margin-top:10px"></div></div>`;
+}
+function homeCards(){
+ const c=S.cfg,radio=R.radioBad?`<div class="card" style="border-color:var(--bad)"><i class="ti ti-antenna-bars-off ic" aria-hidden="true" style="color:var(--bad)"></i><div class="t"><div style="color:var(--bad)">Radio module not found</div><div>The box can't send Start or Stop. Check the radio module and its antenna.</div></div></div>`:'';
+ return `${radio}${gen()?xcard('ac','ti-wave-sine','Generator power'):''}${xcard('bat','ti-battery-3','Battery')}
+ ${xcard('inv','ti-plug','Inverter')}
+ <div class="card"><i class="ti ti-calendar-repeat ic" aria-hidden="true"></i><div class="t"><div>Next exercise run</div><div id="exs"></div></div>${!gen()||S.mode==='manual'||R.st!=='IDLE'?'':c.ex_en?`<button class="lnk" data-a="exnow">Run now</button>`:`<a class="lnk" href="#prefs" style="text-decoration:none;display:flex;align-items:center">Turn on</a>`}</div>
+ ${gen()?`<a class="card btn" href="#gens" style="text-decoration:none;color:inherit"><i class="ti ti-engine ic" aria-hidden="true"></i><div class="t"><div>${esc(gen().name)}</div><div>${esc(MK[gen().make].label)}</div></div><span class="bdg">Change</span></a>`:''}`;
+}
+function updHome(){
+ const v=hv();for(const k in v){const e=document.getElementById(k);if(e){e.textContent=v[k];e.style.display=v[k]?'':'none'}}
+ const a=$('#acx'),b=$('#batx'),q=$('#invx');if(q)q.innerHTML=rqchart();
+ if(a){a.style.display=blindAC()?'none':'block';if(!blindAC())a.innerHTML=spark()}
+ if(b){const r=R.range,B=r==='m'?null:R.hist.vb,H=r==='m'?(R.vbH.length?R.vbH:[R.vbat]):(B.length?B.flatMap(p=>[p[0],p[2]]):[R.vbat]),mn=Math.min(...H),mx=Math.max(...H),lo=Math.floor((mn-0.3)*2)/2,hi=Math.max(lo+1.5,Math.ceil((mx+0.3)*2)/2),f=v=>v.toFixed(1)+' V';b.innerHTML=r==='m'?chart(H,lo,hi,null,'','Battery voltage',null,f):bchart(B,lo,hi,'Battery voltage',[lo,(lo+hi)/2,hi],f,r)}
+}
+function vHome(){
+ return `${S.pinDef?`<div class="note bad" style="align-items:flex-start"><i class="ti ti-shield-exclamation" aria-hidden="true" style="margin-top:3px"></i><span style="flex:1">The PIN is still 1234. Anyone who can reach this page could change things. <a href="#prefs">Change it in Settings</a>.</span></div>`:''}${S.apDef&&S.cfg.web_en?`<div class="note bad" style="align-items:flex-start"><i class="ti ti-shield-exclamation" aria-hidden="true" style="margin-top:3px"></i><span style="flex:1">The box's own Wi-Fi still uses the default password. Anyone nearby could join it. <a href="#prefs">Change it in Settings</a>.</span></div>`:''}<div class="hero" id="hero">${hero()}</div>
+ ${gen()?`<div class="r2"><button class="big go-b" data-a="start">Start</button><button class="big" data-a="stop">Stop</button></div>`:''}
+ <p class="lab">When should it run?</p>
+ <div class="seg">${[['auto','Automatically'],['manual','Manually']].map(([k,l])=>`<button data-a="mode" data-v="${k}" class="${S.mode===k?'on':''}">${l}</button>`).join('')}</div>
+ <p class="hint">${{auto:'Starts when the inverter asks for power and stops when it no longer needs it. Exercise runs happen if they are on.',manual:'Starts and stops only when you tap Start or Stop. No automatic starts and no exercise runs.'}[S.mode]}</p>
+ <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:20px 0 6px"><p class="lab" style="margin:0">At a glance</p><div class="seg" id="rng" style="grid-template-columns:repeat(3,auto);font-size:13px">${[['m','Minute'],['h','Hour'],['d','Day']].map(([k,l])=>`<button data-a="rng" data-v="${k}" class="${R.range===k?'on':''}" style="min-height:34px;padding:0 12px;font-size:13px">${l}</button>`).join('')}</div></div><div id="hcards">${homeCards()}</div>`;
+}
+function vGens(){
+ if(R.wiz)return vWiz();
+ if(R.gv>=0&&S.gens[R.gv])return vGen(R.gv);
+ return `<p class="hint" style="margin:0 0 4px">Tap a generator to use it, test it or change it.</p>`+S.gens.map((g,i)=>`<button class="card btn" data-a="gopen" data-i="${i}"><i class="ti ${g.make==='custom'?'ti-antenna':'ti-engine'} ic" aria-hidden="true"></i><span class="t"><div>${esc(g.name)}</div><div>${esc(MK[g.make].label)}${g.paired?'':', not connected'}</div></span>${i===S.active?'<span class="bdg acc">In use</span>':!g.paired?'<span class="bdg bad">Set up</span>':'<i class="ti ti-chevron-right" aria-hidden="true"></i>'}</button>`).join('')
+ +(S.gens.length<4?`<button class="big" data-a="add" style="margin-top:14px"><i class="ti ti-plus" aria-hidden="true"></i> Add a generator</button>`:`<p class="hint" style="margin-top:14px">This box holds up to 4 generators. Delete one to add another.</p>`);
+}
+function vGen(i){
+ const g=S.gens[i],act=i===S.active;R.tg=i;
+ return `<button class="back" data-a="gback"><i class="ti ti-chevron-left" aria-hidden="true"></i> Generators</button>
+ <p class="wh" style="font-size:24px;margin-top:6px">${esc(g.name)}</p><p class="hint" style="margin:0 0 12px">${esc(MK[g.make].label)}</p>
+ <div class="kv"><span>Status</span><span>${act?'In use':'Not in use'}</span></div>
+ <div class="kv"><span>Connected</span><span>${g.paired?'Yes':'Not yet'}</span></div>
+ <div class="kv"><span>Start</span><span>${g.t.start_ms>=2000?'Press and hold':g.t.start_press===2?'Two presses':'One press'}</span></div><div class="kv"><span>Stop</span><span>${g.t.stop_ms>=2000?'Press and hold':g.t.stop_press===2?'Two presses':'One press'}</span></div><div class="kv"><span>Talks to it with</span><span style="text-align:end">${esc(SRC[g.src])}</span></div>
+ ${act?'':`<button class="big pri" data-a="use" data-i="${i}" style="margin-top:16px">Use this generator</button>`}
+ <p class="lab">Check it works</p>
+ ${act?`<div class="r2"><button data-a="tstart" data-i="${i}">Send Start</button><button data-a="tstop" data-i="${i}">Send Stop</button></div>
+ <p class="hint">Sends one press, the same as your handheld remote.</p>`:'<p class="hint">Use this generator first to send it a test press.</p>'}
+ <p class="lab">Change it</p>
+ <div class="r2"><button data-a="recon" data-i="${i}">${g.src==='own'?'Connect again':'Teach remote again'}</button><button data-a="ren" data-i="${i}">Rename</button></div>
+ ${g.make!=='custom'?`<button class="lnk" data-a="newidg" data-i="${i}" style="margin-top:10px">${g.src==='own'?'Teach my remote instead':'No remote? Make a new remote ID'}</button>`:''}
+ <details id="gdet" ${R.topen?'open':''} style="margin-top:20px;border-top:1px solid var(--line);padding-top:12px"><summary style="cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center;gap:6px"><i class="ti ti-adjustments" aria-hidden="true"></i> Timing and remote code</summary>
+ ${R.un?'':'<div class="note"><i class="ti ti-lock" aria-hidden="true"></i><span style="flex:1">Unlock to change these.</span><button class="lnk" data-a="unlock">Unlock</button></div>'}
+ ${tim(g,!R.un||(act&&!['IDLE','FAULT'].includes(R.st))?'disabled':'')}
+ <p style="font-weight:700;margin:18px 0 0">Remote code</p><p class="hint" style="margin:0 0 6px">What this box sends. ${esc(SRC[g.src])}.</p>
+ <div class="mono" style="background:var(--soft);border-radius:8px;padding:10px">${g.paired?`ID ${esc(g.hex)}<br>Start ${esc(g.bits[0])}<br>Stop&nbsp; ${esc(g.bits[1])}<br>${g.te[0]}/${g.te[1]} µs · ${g.bits[0].length}-bit`:'No codes yet. Teach its remote first.'}</div>
+ </details>
+ ${act?'<p class="hint">To delete this one, use another generator first.</p>':`<button class="lnk danger" data-a="del" data-i="${i}" style="margin-top:12px">Delete this generator</button>`}`;
+}
+function vWiz(){
+ const w=R.wiz,mk=MK[w.make||'pred'],n=w.step==='make'?1:['connect','sending','didc','fail','teach','how','howstop'].includes(w.step)?2:3;
+ const head=`<div class="dots">${[1,2,3].map(k=>`<span class="${k<=n?'on':''}"></span>`).join('')}</div>`;
+ const foot=`<button class="lnk" data-a="wcancel" style="margin-top:16px;color:var(--mute)">Cancel</button>`;
+ let b='';
+ switch(w.step){
+ case 'make':b=`<p class="wh">What generator is it?</p><p class="hint" style="margin:0 0 8px">Pick the make. Its settings are filled in for you.</p>`+[['pred','Copies your Predator remote'],['wen','Copies your WEN remote'],['custom','Copies the remote that starts it']].map(([k,s])=>`<button class="card btn" data-a="wmake" data-v="${k}"><i class="ti ${k==='custom'?'ti-antenna':'ti-engine'} ic" aria-hidden="true"></i><span class="t"><div>${k==='custom'?'Something else':MK[k].label}</div><div>${s}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>`).join('');break;
+ case 'connect':b=`<p class="wh">Connect to your ${esc(mk.label)}</p><p class="hint" style="margin:0 0 6px">Do this once, standing near the generator.</p><div class="step"><b>1</b><span>${esc(mk.pair)}</span></div><div class="step"><b>2</b><span>${esc(mk.tap)}</span></div><button class="big go-b" data-a="wsend" style="margin-top:14px">Connect</button>`;break;
+ case 'sending':b=`<div class="hero"><div class="orb go"><i class="ti ti-loader-2" aria-hidden="true"></i></div><h2>Connecting</h2><p>Sending the pairing signal</p></div>`;break;
+ case 'didc':b=`<p class="wh">Did it connect?</p><p class="hint" style="margin:0 0 14px">${w.make==='pred'?"The generator's light should stop flashing.":'The generator should beep or its light should change.'}</p><div class="r2"><button class="big pri" data-a="wyes">Yes</button><button class="big" data-a="wno">No</button></div>`;break;
+ case 'fail':b=`<p class="wh">No luck?</p><p class="hint" style="margin:0 0 14px">Try once more, holding the switch until the light flashes before tapping Connect. If it still won't connect, teach the box your handheld remote instead.</p><button class="big pri" data-a="wretry">Try again</button><button class="big" data-a="wclone" style="margin-top:8px">Use my remote instead</button>`;break;
+ case 'newid':b=`<p class="wh">Make a new remote ID?</p><div class="note bad" style="align-items:flex-start;margin-top:10px"><i class="ti ti-alert-triangle" aria-hidden="true" style="margin-top:3px"></i><span>${{pred:'Your Predator keeps only one remote. Pairing a new ID makes it forget your handheld fob, so the fob will stop working.',wen:'Your WEN may forget its handheld remote when a new ID is paired.'}[w.make]||''}</span></div><p class="hint" style="margin:0 0 14px">Use this only if you have no remote, or it is lost or broken. The box then becomes the generator's only remote.</p><button class="big go-b" data-a="wnewgo">Make a new ID and connect</button><button class="big" data-a="wretry2" style="margin-top:8px">Teach my remote instead</button>`;break;
+ case 'teach':{const L=w.learn,lab=k=>L[k]===0?'Waiting':L[k]===1?'Once more':'Got it',col=k=>L[k]===2?'var(--accInk)':'var(--mute)';
+  const which=L.s<2?'Start':'Stop',cnt=L.s<2?L.s:L.p;
+  b=`<p class="wh">Teach me your remote</p><p class="hint" style="margin:0 0 6px">Hold your remote about a foot from this box. Each button is heard twice to make sure.</p>
+  <div class="card"><i class="ti ti-player-play ic" aria-hidden="true"></i><span class="t"><div>Start button</div></span><span style="color:${col('s')};font-weight:500">${lab('s')}</span></div>
+  <div class="card"><i class="ti ti-player-stop ic" aria-hidden="true"></i><span class="t"><div>Stop button</div></span><span style="color:${col('p')};font-weight:500">${lab('p')}</span></div>
+  ${w.bad?`<div class="note bad" style="align-items:flex-start;margin-top:10px"><i class="ti ti-alert-triangle" aria-hidden="true" style="margin-top:3px"></i><span>${w.bad}</span></div>`:''}
+  ${w.make!=='custom'&&!w.listening&&(L.s===0||w.rolling)?'<button class="lnk" data-a="wnewid" style="margin-top:8px">No remote? Make a new one</button>':''}
+  ${w.listening?`<div class="note" style="margin-top:12px"><i class="ti ti-ear" aria-hidden="true"></i>Listening. Press and hold your remote's ${which} button.</div>`:L.p<2?`<button class="big go-b" data-a="wlisten" style="margin-top:14px">${cnt?'Listen again for '+which:'Listen for '+which}</button>`:`<button class="big pri" data-a="wtaught" style="margin-top:14px">Next</button>`}`;break}
+ case 'how':case 'howstop':{const st=w.step==='how';b=`<p class="wh">How do you ${st?'start':'stop'} it with your remote?</p><p class="hint" style="margin:0 0 8px">The box will press the button the same way.</p>`+[['one','One press',st?'Press Start once':'Press Stop once'],['two','Two presses',st?'Press Start twice, like a Predator':'Press Stop twice'],['hold','Press and hold','Hold the button for a few seconds']].map(([k,t,s])=>`<button class="card btn" data-a="whow" data-v="${k}"><i class="ti ${k==='one'?'ti-hand-finger':k==='two'?'ti-repeat':'ti-hand-stop'} ic" aria-hidden="true"></i><span class="t"><div>${t}</div><div>${s}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>`).join('');break}
+ case 'test':b=`<p class="wh">Let's test it</p><p class="hint" style="margin:0 0 14px">Tap Start and listen for the engine. ${w.make==='custom'?`The box will ${{one:'press Start once',two:'press Start twice',hold:'hold Start for 3 seconds'}[w.sp||'one']}. `:''}It will be stopped again right after.</p><button class="big go-b" data-a="wtest">Start the generator</button><button class="lnk" data-a="wskip" style="margin-top:8px">Skip the test</button>`;break;
+ case 'testing':b=`<div class="hero"><div class="orb go"><i class="ti ti-loader-2" aria-hidden="true"></i></div><h2>Sending Start</h2><p>${w.make==='custom'?{one:'1 press',two:'2 presses',hold:'Holding for 3 seconds'}[w.sp||'one']+'. ':''}Listen for the engine</p></div>`;break;
+ case 'didstart':b=`<p class="wh">Did it start?</p><div class="r2" style="margin-top:14px"><button class="big pri" data-a="wsyes">Yes</button><button class="big" data-a="wsno">No</button></div>`;break;
+ case 'noac':b=`<div class="note bad" style="align-items:flex-start"><i class="ti ti-plug-connected-x" aria-hidden="true" style="margin-top:3px"></i><span>The generator started, but the box didn't sense its power.</span></div><p class="wh">Are the AC sense leads connected?</p><p class="hint" style="margin:0 0 14px">Without them the box can't tell if a start worked, so it can't retry or warn you. Check the leads and the AC sense fuse, then test again.</p><button class="big pri" data-a="wtest">I checked the wiring, test again</button><button class="big" data-a="wblind" style="margin-top:8px">Use without AC sense</button>`;break;
+ case 'nostart':b=`<p class="wh">It didn't start</p><p class="hint" style="margin:0 0 14px">Check the generator has fuel and its switch is on, then try again.${w.make==='custom'&&w.sp!=='hold'?` Some generators need ${w.sp==='two'?'only one press':'two presses'} of Start.`:''}</p>${w.make==='custom'&&w.sp!=='hold'?`<button class="big go-b" data-a="wpress" style="margin-bottom:8px">Try with ${w.sp==='two'?'one press':'two presses'}</button>`:''}<button class="big pri" data-a="wtest">Try again</button><button class="big" data-a="wback2" style="margin-top:8px">${w.make==='custom'||w.src!=='own'?'Teach the remote again':'Connect again'}</button>`;break;
+ case 'stopping':b=`<div class="hero"><div class="orb go"><i class="ti ti-loader-2" aria-hidden="true"></i></div><h2>Stopping it</h2><p>${w.make==='custom'?{one:'1 press',two:'2 presses',hold:'Holding Stop for 3 seconds'}[w.pp||'one']+'. ':''}Sending Stop</p></div>`;break;
+ case 'name':b=`<div class="hero" style="padding-bottom:8px"><div class="orb run"><i class="ti ti-check" aria-hidden="true"></i></div><h2>All set</h2><p>Give it a name you'll recognize.</p></div><input id="wName" style="width:100%" value="${esc(w.name)}" maxlength="20"><label class="sw" style="cursor:pointer"><span>Use this generator now</span><input type="checkbox" id="wUse" ${w.use?'checked':''} style="width:22px;height:22px"></label><button class="big pri" data-a="wdone">Done</button>`;break;
+ }
+ return head+b+(['sending','testing','stopping','name'].includes(w.step)?'':foot);
+}
+function vPrefs(){
+ const c=S.cfg,dis=R.un?'':'disabled',sel=(k,l,h,o)=>`<div style="border-top:1px solid var(--line);padding:12px 0 4px"><label for="s_${k}" style="display:block;font-weight:500">${l}</label><div style="font-size:13px;color:var(--mute);margin-bottom:8px">${h}</div><select id="s_${k}" data-k2="${k}" ${dis} style="width:100%;min-height:44px">${o.map(([v,t])=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></div>`,inp=(k,mn,mx,st)=>`<input type="number" inputmode="decimal" data-k="${k}" min="${mn}" max="${mx}" step="${st||1}" value="${c[k]}" ${dis} aria-label="${k}">`;
+ return (R.un?'':`<div class="note"><i class="ti ti-lock" aria-hidden="true"></i><span style="flex:1">Locked. Unlock to change settings.</span><button class="lnk" data-a="unlock">Unlock</button></div>`)+
+ `<h3 class="sh first">Running automatically</h3>
+ <p class="sen">Start when the inverter has asked for power for ${inp('req_on_s',0,600)} seconds.</p>
+ <p class="sen">Stop when it hasn't asked for ${inp('req_off_s',0,1800)} seconds,</p>
+ <p class="sen">but once started, run at least ${inp('min_run_m',0,240)} minutes.</p>
+ <p class="sen">Never run longer than ${inp('max_run_h',0,48)} hours.</p><p class="hint" style="margin:0">0 means no limit.</p>
+ <h3 class="sh">Start and stop checks</h3>
+ <p class="sen">Count it as running once power has been on for ${inp('run_conf_s',1,60)} seconds.</p>
+ <p class="sen">Count it as stopped once power has been off for ${inp('off_conf_s',1,60)} seconds.</p><p class="hint" style="margin:0">These stop a brief sputter or dropout from fooling the box.</p>
+ <p class="sen">Try ${inp('tries',1,6)} times before asking for help.</p><p class="hint" style="margin:0">Used for both starting and stopping.</p>
+ <p class="sen">Rest ${inp('retry_wait_s',5,600)} seconds between start tries.</p>
+ <h3 class="sh">Exercise runs</h3>
+ <div class="sw"><span>Run it regularly to keep it healthy<br><span style="font-size:13px;color:var(--mute)">Only when set to Automatically</span></span><button class="tog ${c.ex_en?'on':''}" data-a="tog" data-k="ex_en" aria-label="Exercise runs" ${dis}></button></div>
+ ${c.ex_en?`<p class="sen">Every ${inp('ex_int_h',1,11.5,0.5)} hours, for ${inp('ex_run_m',1,30)} minutes.</p><p class="sen">After the box restarts, run one after ${inp('ex_boot_m',0,120)} minutes.</p><p class="hint" style="margin:0">0 means wait the full interval instead.</p>`:''}
+ <h3 class="sh">This box</h3>
+ ${sel('dry_active','Inverter signal','How the inverter\'s dry contact asks for the generator.',[['CLOSED','Contact closed means start'],['OPEN','Contact open means start']])}
+ <button class="card btn" data-a="wifi"><i class="ti ti-wifi ic" aria-hidden="true"></i><span class="t"><div>Home Wi-Fi</div><div>${c.wifi_ssid?esc(c.wifi_ssid):'Not set. The box makes its own network.'}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <button class="card btn" data-a="apw"><i class="ti ti-router ic" aria-hidden="true"></i><span class="t"><div>Box Wi-Fi password</div><div>${S.apDef?'Still the default. Change it.':'Changed'}</div></span>${S.apDef?'<span class="bdg bad">Default</span>':''}<i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <button class="card btn" data-a="pin"><i class="ti ti-lock ic" aria-hidden="true"></i><span class="t"><div>PIN</div><div>Needed to make changes from the web page</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <button class="card btn" data-a="bname"><i class="ti ti-tag ic" aria-hidden="true"></i><span class="t"><div>Name of this box</div><div>${esc(c.name)}</div></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+ <div style="border-top:1px solid var(--line);margin-top:8px;padding:12px 0 4px"><label for="acsel" style="display:block;font-weight:500">AC sense leads</label><div style="font-size:13px;color:var(--mute);margin-bottom:8px">How the box knows the generator is running.</div><select id="acsel" data-k2="detect" ${dis} style="width:100%;min-height:44px"><option value="AC" ${S.cfg.detect!=='BLIND'?'selected':''}>Connected (recommended)</option><option value="BLIND" ${S.cfg.detect==='BLIND'?'selected':''}>Not connected</option></select></div>
+ ${S.cfg.detect==='BLIND'?'<div class="note bad" style="align-items:flex-start"><i class="ti ti-alert-triangle" aria-hidden="true" style="margin-top:3px"></i><span>The box can\'t tell if the generator started, stalled or stopped. It assumes each Start and Stop worked, so it won\'t retry a failed start or warn you. Connect the AC sense leads when you can.</span></div>':''}
+ <div style="border-top:1px solid var(--line);padding:12px 0 4px"><label style="display:block;font-weight:500">Battery reading</label><div style="font-size:13px;color:var(--mute);margin-bottom:8px">If it differs from your meter, adjust: 1.000 = no change, 1.010 reads 1% higher.</div><input type="number" step="0.002" min="0.8" max="1.2" data-k="vbat_cal" data-dec="3" value="${c.vbat_cal.toFixed(3)}" ${dis} style="width:120px" aria-label="Battery reading adjustment"></div>
+ <p class="sen" style="margin-top:8px">Turn the screen off after ${inp('disp_off_m',0,120)} minutes.</p><p class="hint" style="margin:0">0 keeps it on.</p>
+ ${sel('enc_rev','Knob direction','Swap if turning the knob moves the wrong way.',[[0,'Normal'],[1,'Reversed']])}
+ ${sel('oled_flip','Screen upside down','On for the current lid, where the screen is fitted pins toward the bottom.',[[1,'On'],[0,'Off']])}
+ ${sel('web_en','Wi-Fi and this web page','Off saves a little power, but then only the box\'s own screen works.',[[1,'On'],[0,'Off']])}
+ <h3 class="sh">Sound</h3>
+ <div class="sw"><span>Beep before each start<br><span style="font-size:13px;color:var(--mute)">A short beep when the box starts pressing Start, so anyone nearby knows the generator is about to crank.</span></span><button class="tog ${c.beep_start?'on':''}" data-a="tog" data-k="beep_start" aria-label="Beep before each start" ${dis}></button></div>
+ <div class="sw"><span>Alarm when it needs attention<br><span style="font-size:13px;color:var(--mute)">Sounds every 15 seconds after a failed start or a stop that didn't work, until someone clears it.</span></span><button class="tog ${c.beep_alarm?'on':''}" data-a="tog" data-k="beep_alarm" aria-label="Alarm when it needs attention" ${dis}></button></div>
+ ${boxTools()}`;
+}
+function vHist(){
+ const s=S.stats;
+ return `<div class="tiles"><div class="tile"><div>Good starts</div><div>${s.ok}</div></div><div class="tile"><div>Failed starts</div><div>${s.fail}</div></div><div class="tile"><div>Hours run</div><div>${(s.run_s/3600).toFixed(1)}</div></div><div class="tile"><div>Exercise runs</div><div>${s.ex}</div></div></div>
+ <p class="lab">What happened</p>`+(S.log.length?`<div class="log">${S.log.map(l=>`<div><span>${esc(l.t)}</span>${esc(l.m)}</div>`).join('')}</div>`:`<p class="hint">Nothing yet.</p>`);
+}
+const TG=[
+ ['Pressing the remote','How the box presses the buttons, like a finger on the handheld remote.',[
+  ['start_press','Start presses','Presses in a row to start it.','',1,5,1],
+  ['start_ms','Start press length','How long each Start press is held.','s',0.1,5,1000],
+  ['stop_press','Stop presses','Presses in a row to stop it.','',1,5,1],
+  ['stop_ms','Stop press length','How long each Stop press is held.','s',0.1,5,1000],
+  ['gap_ms','Pause between presses','Time between two presses in a row.','s',0.2,5,1000]]],
+ ['How long it takes','The longest the box waits for this generator. It moves on as soon as power comes on or goes off.',[
+  ['start_wait_s','Wait for it to start','How long to wait for power after pressing Start before calling it a failed try.','s',5,300,1],
+  ['stop_wait_s','Wait for it to stop','How long to wait for power to go off after pressing Stop before trying again. Allow for any cool-down.','s',5,600,1]]]
+];
+function tim(g,dis){
+ if(!g)return '<p class="lab">Generator timing</p><p class="hint">No generators yet. Add one under Generators.</p>';
+ const D=MK[g.make].t,chg=Object.keys(D).filter(k=>g.t[k]!==D[k]).length;
+ const row=([k,l,h,u,mn,mx,sc])=>{const v=g.t[k]/sc,dv=D[k]/sc,ch=g.t[k]!==D[k];
+  return `<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><div style="flex:1"><div style="font-weight:500">${l}${ch?' <span class="bdg acc">Changed</span>':''}</div><div style="font-size:13px;color:var(--mute);line-height:1.4">${h} Default ${dv}${u?'&nbsp;'+u:''}.</div></div><div style="display:flex;align-items:center;gap:6px;flex:none"><input type="number" data-tk="${k}" data-sc="${sc}" min="${mn}" max="${mx}" step="${sc>1?0.1:1}" value="${v}" ${dis} style="width:76px;text-align:center" aria-label="${l}"><span style="width:12px;color:var(--mute);font-size:14px">${u}</span></div></div>`};
+ const n=S.gens.length,act=R.tg===S.active;
+ return `
+ <div style="background:var(--soft);border-radius:12px;padding:12px 14px">
+  <div style="font-size:14px;color:var(--mute)">${chg?chg+' changed from default':'All at default'}</div>
+  <p style="font-size:14px;margin:8px 0 0;line-height:1.45">These are already set for a ${esc(MK[g.make].label)}. Change them only if starting or stopping doesn't work right. Only this generator is affected.</p>
+ </div>
+ ${dis&&R.un?'<div class="note bad" style="margin-top:10px"><i class="ti ti-player-stop" aria-hidden="true"></i>Stop the generator to change its timing.</div>':''}
+ ${TG.map(([t,h,rows])=>`<p style="font-weight:700;margin:18px 0 0">${t}</p><p class="hint" style="margin:0 0 2px">${h}</p>${rows.map(row).join('')}`).join('')}
+ ${dis||!chg?'':`<button class="big" data-a="tdef" style="margin-top:14px">Put back ${esc(MK[g.make].label)} defaults</button>`}
+`;
+}
+function boxTools(){
+ return ` <h3 class="sh">Backup and restore</h3>
+ <div class="r2"><button data-a="bkdl"><i class="ti ti-download" aria-hidden="true"></i> Backup</button><button data-a="bkfile"><i class="ti ti-upload" aria-hidden="true"></i> Restore</button></div>
+ <p class="hint">Backup saves your generators (with their remote codes), settings, Wi-Fi, PIN and history to one file. Restore puts all of it back, replacing what is on this box. Works with 1.0.0 backups too. Keep the file private: it holds your Wi-Fi password and PIN.</p>
+ <input type="file" id="bkf" accept=".json,application/json" hidden>
+ <div id="bk"></div>
+ <h3 class="sh">Reset</h3>
+ <button class="card btn" data-a="rst" data-v="hist"><i class="ti ti-history ic" aria-hidden="true"></i><span class="t"><div>Clear history</div><div>Clears the start counts, hours and event list. Nothing else changes.</div></span></button>
+ <button class="card btn" data-a="rst" data-v="set"><i class="ti ti-adjustments ic" aria-hidden="true"></i><span class="t"><div>Reset settings</div><div>Run times, retries, exercise runs, inverter signal, AC sense leads, battery reading, box name, screen, knob and sound back to default. Home Wi-Fi is cleared, the box's Wi-Fi password goes back to generator and the PIN to 1234. Keeps your generators and history. The box restarts.</div></span></button>
+ <button class="card btn" data-a="rst" data-v="all"><i class="ti ti-trash ic danger" aria-hidden="true"></i><span class="t"><div class="danger">Factory reset</div><div>Back to how it shipped: no generators or remote codes, default settings, Wi-Fi cleared, PIN 1234, history cleared. The box restarts.</div></span></button>`;
+}
+
+const route=()=>{const h=location.hash.slice(1);return ['home','gens','prefs','history'].includes(h)?h:'home'};
+function render(){
+ const r=route(),V={home:vHome,gens:vGens,prefs:vPrefs,history:vHist};
+ $('#view').innerHTML=V[r]();
+ document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));
+ head();R.lastLog=S.log.length;if(r==='home')updHome();
+}
+function head(){const x=stateInfo();const p=$('#pill');p.textContent=x.p;p.className='pill '+x.pc;$('#bname').textContent=S.cfg.name;$('#lockb').innerHTML=R.un?'<i class="ti ti-lock-open" aria-hidden="true"></i> Lock':'<i class="ti ti-lock" aria-hidden="true"></i> Unlock'}
+
+/* ---------------- data from the box (GET /api/status once a second) ---------------- */
+let S={gens:[],active:0,mode:'auto',cfg:{name:'GenAutoStart',detect:'AC',tries:3},stats:{ok:0,fail:0,run_s:0,ex:0},log:[],apDef:false,pinDef:false};
+let R={st:'IDLE',range:'m',hist:{hz:[],vb:[],rq:[]},hzH:[],vbH:[],rqH:[],hz:0,vbat:0,req:false,un:false,gv:-1,wiz:null,topen:false,radioBad:false,last:null,off:false};
+const gen=()=>S.gens[S.active]||null;
+const tgen=()=>{if(R.tg==null||!S.gens[R.tg])R.tg=S.active;return S.gens[R.tg]||null};
+const ago=s=>s<60?s+' s ago':s<7200?Math.round(s/60)+' min ago':s<172800?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago';
+const FM={start:t=>`It didn't start after ${t} tries. If you heard it running, check the AC sense leads.`,stop:t=>`It didn't stop after ${t} tries. The generator is still running.`,unexpected:()=>'It stopped by itself 3 times in an hour. Check fuel, oil and the generator.'};
+async function api(path,body){
+ const o=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:typeof body==='string'?body:JSON.stringify(body)};
+ try{const r=await fetch(path,o);const j=await r.json();if(!j.ok&&j.msg==='locked'){R.un=false;need(()=>{})}return j}catch(e){return{ok:false,msg:"Can't reach the box. Check you're on its Wi-Fi."}}
+}
+const act=async(path,body,okMsg)=>{const j=await api(path,body);if(j.msg!=='locked')toast(j.ok?(okMsg||j.msg||'Done'):(j.msg||'Something went wrong'));poll();return j};
+function adopt(j){
+ const c=j.cfg;R.last=j;
+ S.cfg={...c,max_run_h:c.max_run_m/60,ex_int_h:c.ex_int_m/60,vbat_cal:c.vbat_cal/1000};
+ S.mode=j.mode;S.active=Math.max(0,j.active);S.apDef=j.ap_default;S.pinDef=j.pin_default;
+ S.gens=j.gens.map(g=>({...g,paired:g.ready,t:g.cfg,src:g.ready?g.src:'none'}));
+ S.stats={ok:j.stats.starts_ok||0,fail:j.stats.starts_fail||0,run_s:j.stats.run_s||0,ex:j.stats.exercises||0};
+ S.log=j.log.map(([s,m])=>({t:ago(s),m}));
+ Object.assign(R,{st:j.st,tr:j.tr,str:j.str,why:j.why,stT:j.st_s,runT:j.run_s,req:j.req,reqT:j.req_s,offT:j.reqoff_s,confT:j.on_s,offC:j.off_s,
+  hz:j.hz,vbat:j.vbat,hzH:j.hzH,vbH:j.vbH,rqH:j.rqH,nextEx:j.ex_left||0,fmsg:j.fault?(FM[j.fk]||(()=>j.fault))(c.tries):'',mute:j.st==='FAULT'&&!j.alarm,radioBad:!j.radio,un:j.auth});
+ $('#bname').textContent=c.name;document.title=c.name;
+}
+const sig=j=>JSON.stringify([j.st,j.active,j.mode,j.auth,j.gens,j.cfg,j.ap_default,j.pin_default,j.stats,j.log.length,j.radio,j.fault,j.alarm,j.setup&&[j.setup.start,j.setup.stop,j.setup.listening,j.setup.start_v,j.setup.stop_v,j.setup.codes,j.setup.msg]]);
+let lastSig='',busy=false;
+async function poll(){
+ if(busy)return;busy=true;
+ try{const r=await fetch('/api/status');const j=await r.json();R.off=false;$('#offline').style.display='none';
+  adopt(j);syncWiz(j.setup);const s=sig(j),typing=['INPUT','SELECT','TEXTAREA'].includes((document.activeElement||{}).tagName)&&$('#view').contains(document.activeElement);
+  if(s!==lastSig&&!typing&&$('#dlg').style.display!=='flex'){lastSig=s;render()}else liveUpdate()}
+ catch(e){R.off=true;$('#offline').style.display='flex'}
+ busy=false;
+}
+async function loadHist(){if(R.range==='m')return;try{const r=await fetch('/api/hist?r='+R.range);R.hist=await r.json();updHome()}catch(e){}}
+function liveUpdate(){head();if(route()==='home'){const h=$('#hero');if(h)h.innerHTML=hero();updHome()}}
+function need(fn){if(R.un)return fn();ask({title:'Enter your PIN',body:'Changes need the PIN.',input:'',type:'password',ph:'PIN',ok:'Unlock'},v=>{api('/api/login',{pin:v}).then(j=>{if(j.ok){R.un=true;close();poll();setTimeout(fn,0)}else{$('#dErr').textContent=j.msg}});return 'Checking...'})}
+
+/* ---------------- setup steps (the learning itself happens on the box) ---------------- */
+function syncWiz(s){
+ const w=R.wiz;if(!w)return;
+ if(!s){if(w.step!=='make')R.wiz=null;return}
+ const fx=(n,v)=>n>=2&&v==='fixed'?2:Math.min(n,1);
+ w.learn={s:fx(s.start,s.start_v),p:fx(s.stop,s.stop_v)};w.listening=s.listening;
+ const roll=[s.start_v,s.stop_v].includes('rolling');
+ w.rolling=roll;
+ w.bad=roll?`This remote changes its code every press, so it can't be copied.${w.make!=='custom'?' Make a new remote ID instead.':''}`
+  :[s.start_v,s.stop_v].includes('noisy')?'That press was unclear. Hold the remote a little closer and listen again.'
+  :(s.msg&&s.msg.indexOf('no code')>=0?'Nothing heard. Hold the button down, about a foot from the box.':'');
+}
+function wiz(o){R.wiz={...R.wiz,...o};render()}
+function later(step,ms,next){wiz({step});const w=R.wiz;setTimeout(()=>{if(R.wiz===w)wiz(typeof next==='function'?next():next)},ms)}
+async function wizFinish(){
+ const w=R.wiz,body={a:'finish'};
+ if(w.gi==null){body.name=(($('#wName')||{}).value||'').trim();body.use=($('#wUse')||{checked:true}).checked}
+ const j=await api('/api/setup',body);
+ if(!j.ok){toast(j.msg);return}
+ R.wiz=null;R.gv=w.gi!=null?w.gi:-1;toast(w.gi!=null?'Remote updated':'Generator added');poll();
+}
+const pressTime=()=>{const t=((R.last||{}).setup||{}).cfg||{start_press:1,start_ms:500,gap_ms:1500};return t.start_press*t.start_ms+(t.start_press-1)*t.gap_ms+3000};
+const afterStop=()=>{if(R.wiz.gi!=null){setTimeout(wizFinish,0);return{step:'stopping'}}return{step:'name'}};
+
+/* ---------------- actions ---------------- */
+const A={
+ start:()=>need(()=>act('/api/cmd',{c:'start'},'Starting')),
+ stop:()=>need(()=>act('/api/cmd',{c:'stop'},'Stopping')),
+ exnow:()=>need(()=>act('/api/cmd',{c:'exercise'},'Exercise run starting')),
+ clear:()=>need(()=>act('/api/cmd',{c:'clear'},'Cleared')),
+ mode:e=>need(async()=>{const v=e.dataset.v;if(v===S.mode)return;const j=await act('/api/set',{mode:v.toUpperCase()},v==='auto'?'Automatically':'Manually');if(j.ok&&v==='manual'&&R.st==='RUNNING')toast('It keeps running until you tap Stop')}),
+ unlock:()=>need(()=>{}),
+ rng:e=>{R.range=e.dataset.v;document.querySelectorAll('#rng button').forEach(b=>b.classList.toggle('on',b.dataset.v===R.range));R.hist={hz:[],vb:[],rq:[]};updHome();loadHist()},
+ gopen:e=>{R.gv=+e.dataset.i;R.topen=false;render()},
+ gback:()=>{R.gv=-1;render()},
+ use:e=>need(()=>act('/api/gen',{a:'use',i:+e.dataset.i})),
+ tstart:e=>need(()=>act('/api/gen',{a:'send',i:+e.dataset.i,b:'START'})),
+ tstop:e=>need(()=>act('/api/gen',{a:'send',i:+e.dataset.i,b:'STOP'})),
+ ren:e=>need(()=>{const i=+e.dataset.i;ask({title:'Rename',input:S.gens[i].name,ok:'Save'},v=>{v=(v||'').trim();if(!v)return 'Enter a name.';act('/api/gen',{a:'rename',i,name:v.slice(0,20)})})}),
+ del:e=>need(()=>{const i=+e.dataset.i,g=S.gens[i];ask({title:`Delete ${g.name}?`,body:'Its remote connection is removed from this box. Your generator and handheld remote are not affected.',ok:'Delete',danger:1},()=>{R.gv=-1;act('/api/gen',{a:'delete',i})})}),
+ recon:e=>need(async()=>{const i=+e.dataset.i,g=S.gens[i],j=await api('/api/setup',{a:'begin',gi:i});if(!j.ok)return toast(j.msg);R.wiz={gi:i,make:g.make,src:g.src,learn:{s:0,p:0},step:g.src==='own'?'connect':'teach'};poll();render()}),
+ newidg:e=>need(async()=>{const i=+e.dataset.i,g=S.gens[i],j=await api('/api/setup',{a:'begin',gi:i});if(!j.ok)return toast(j.msg);R.wiz=g.src==='own'?{gi:i,make:g.make,src:'clone',learn:{s:0,p:0},step:'teach'}:{gi:i,make:g.make,src:g.src,learn:{s:0,p:0},step:'newid'};poll();render()}),
+ addhome:()=>need(()=>{R.wiz={step:'make',learn:{s:0,p:0},use:true};location.hash='#gens';render()}),
+ add:()=>need(()=>{if(!['IDLE','FAULT'].includes(R.st)){toast('Stop the generator first');return}R.wiz={step:'make',learn:{s:0,p:0},use:true};render()}),
+ wcancel:()=>{const gi=R.wiz.gi;R.wiz=null;R.gv=gi!=null?gi:-1;api('/api/setup',{a:'cancel'});render()},
+ wmake:async e=>{const m=e.dataset.v,j=await api('/api/setup',{a:'begin',make:m});if(!j.ok)return toast(j.msg);wiz({make:m,src:m==='custom'?'learned':'clone',step:'teach',name:''});poll()},
+ wnewid:()=>wiz({step:'newid'}),
+ wnewgo:async()=>{const j=await api('/api/setup',{a:'newid'});if(!j.ok)return toast(j.msg);wiz({src:'own',step:'connect'})},
+ wsend:async()=>{const j=await api('/api/setup',{a:'pair'});if(!j.ok)return toast(j.msg);later('sending',R.wiz.make==='pred'?2800:1500,{step:'didc'})},
+ wyes:()=>wiz({step:'test'}),
+ wno:()=>wiz({step:'fail'}),
+ wretry:()=>wiz({step:'connect'}),
+ wretry2:()=>wiz({step:'teach',src:R.wiz.make==='custom'?'learned':'clone'}),
+ wclone:()=>wiz({step:'teach',src:'clone'}),
+ wlisten:async()=>{const L=R.wiz.learn,j=await api('/api/setup',{a:'learn',b:L.s<2?'START':'STOP'});if(!j.ok)return toast(j.msg);R.wiz.listening=true;render();setTimeout(poll,700);setTimeout(poll,2300)},
+ wtaught:async()=>{const j=await api('/api/setup',{a:'clone'});if(!j.ok)return toast(j.msg);wiz(R.wiz.make==='custom'?{step:'how'}:{step:'test'})},
+ whow:async e=>{const v=e.dataset.v;if(R.wiz.step==='how')return wiz({sp:v,step:'howstop'});R.wiz.pp=v;const j=await api('/api/setup',{a:'presses',start:R.wiz.sp,stop:v});if(!j.ok)return toast(j.msg);wiz({step:'test'})},
+ wpress:async()=>{const sp=R.wiz.sp==='two'?'one':'two';await api('/api/setup',{a:'presses',start:sp,stop:R.wiz.pp||'one'});wiz({sp,step:'test'})},
+ wtest:async()=>{const j=await api('/api/setup',{a:'test',b:'START'});if(!j.ok)return toast(j.msg);await poll();later('testing',pressTime(),{step:'didstart'})},
+ wsyes:async()=>{await poll();if(S.cfg.detect!=='BLIND'&&!(R.hz>0))return wiz({step:'noac'});await api('/api/setup',{a:'test',b:'STOP'});later('stopping',2500,afterStop)},
+ wblind:async()=>{await api('/api/set',{detect:'BLIND'});await api('/api/setup',{a:'test',b:'STOP'});later('stopping',2500,afterStop)},
+ wsno:()=>wiz({step:'nostart'}),
+ wback2:()=>wiz(R.wiz.make==='custom'||R.wiz.src!=='own'?{step:'teach'}:{step:'connect'}),
+ wskip:()=>R.wiz.gi!=null?wizFinish():wiz({step:'name'}),
+ wdone:()=>wizFinish(),
+ tog:e=>need(()=>{const k=e.dataset.k;act('/api/set',{[k]:S.cfg[k]?0:1},'Saved')}),
+ wifi:()=>need(()=>ask({title:'Home Wi-Fi',body:'Leave blank to keep using the box\'s own network. The box restarts to join it.',input:S.cfg.wifi_ssid,ph:'Network name',input2:'',ph2:'Password',input3:'',ph3:'Type the password again',show:1,ok:'Save'},(v,v2,v3)=>{if(v&&v2.length<8)return 'Wi-Fi passwords are at least 8 characters.';if(v2!==v3)return 'The two passwords don\'t match. Type them again.';act('/api/set',{wifi_ssid:v.trim(),wifi_pass:v2}).then(j=>{if(j.ok&&/Restart/.test(j.msg))restarting()})})),
+ apw:()=>need(()=>ask({title:'Box Wi-Fi password',body:'For joining the box\'s own network. At least 8 characters. The box restarts, so join it again with the new password.',input:'',type:'password',ph:'New password',input2:'',ph2:'Type it again',show:1,ok:'Save'},(v,v2)=>{if((v||'').length<8)return 'Use at least 8 characters.';if(v==='generator')return 'Choose something other than the default.';if(v!==v2)return 'The two passwords don\'t match. Type them again.';act('/api/set',{ap_pass:v}).then(j=>{if(j.ok)restarting()})})),
+ pin:()=>need(()=>ask({title:'New PIN',body:'4 to 8 digits.',input:'',type:'password',ph:'New PIN',input2:'',ph2:'Type it again',show:1,ok:'Save'},(v,v2)=>{if(!/^\d{4,8}$/.test(v))return 'Use 4 to 8 digits.';if(v!==v2)return 'The two PINs don\'t match. Type them again.';act('/api/set',{web_pin:v},'PIN changed')})),
+ bname:()=>need(()=>ask({title:'Name of this box',body:'Also the name of its own Wi-Fi network. The box restarts.',input:S.cfg.name,ok:'Save'},v=>{v=(v||'').trim();if(!v)return 'Enter a name.';act('/api/set',{name:v.slice(0,20)}).then(j=>{if(j.ok)restarting()})})),
+ tdef:()=>{const g=tgen();if(!g)return;act('/api/gen',{a:'timing',i:R.tg,cfg:MK[g.make].t},'Defaults put back')},
+ bkdl:()=>need(()=>{const a=document.createElement('a');a.href='/api/backup';a.download='GenAutoStart_backup.json';document.body.appendChild(a);a.click();a.remove()}),
+ bkfile:()=>need(()=>{if(!['IDLE','FAULT'].includes(R.st)){toast('Stop the generator first');return}const f=$('#bkf');f.value='';f.click()}),
+ rst:e=>need(()=>{const v=e.dataset.v,t={hist:'Clear history?',set:'Reset settings?',all:'Factory reset?'}[v];ask({title:t,body:'Type RESET to confirm.',input:'',ph:'RESET',ok:'Reset',danger:1},x=>{if(x!=='RESET')return 'Type RESET in capitals.';act('/api/reset',{what:v}).then(j=>{if(j.ok&&v!=='hist')restarting()})})})
+};
+function restarting(){$('#offline').style.display='flex';$('#offmsg').textContent='The box is restarting. This page reconnects by itself.'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b)}});
+$('#view').addEventListener('toggle',e=>{if(e.target.id==='gdet')R.topen=e.target.open},true);
+$('#view').addEventListener('change',e=>{
+ const el=e.target;
+ if(el.id==='bkf'&&el.files[0]){const file=el.files[0];file.text().then(txt=>{let d;try{d=JSON.parse(txt)}catch(x){toast("That file isn't a backup from this box");return}
+  const n=d.profiles&&Array.isArray(d.profiles.list)?d.profiles.list.length:0;
+  ask({title:'Restore this backup?',body:`${esc(file.name)} has ${n} generator${n===1?'':'s'}. Everything on this box is replaced, and it restarts.`,ok:'Restore',danger:1},()=>{act('/api/restore',txt).then(j=>{if(j.ok)restarting()})})});return}
+ if(el.dataset.k2){const k=el.dataset.k2,v=/^\d+$/.test(el.value)?+el.value:el.value;act('/api/set',{[k]:v},'Saved');return}
+ if(el.dataset.k){const k=el.dataset.k,x=+el.value,mn=+el.min,mx=+el.max;if(!(x>=mn&&x<=mx)){el.value=S.cfg[k];toast(`Use a number from ${mn} to ${mx}`);return}
+  const send=k==='max_run_h'?{max_run_m:Math.round(x*60)}:k==='ex_int_h'?{ex_int_m:Math.round(x*60)}:k==='vbat_cal'?{vbat_cal:Math.round(x*1000)}:{[k]:Math.round(x)};act('/api/set',send,'Saved');return}
+ if(el.dataset.tk&&tgen()){const k=el.dataset.tk,g=tgen(),sc=+el.dataset.sc||1,x=+el.value,mn=+el.min,mx=+el.max;if(!(x>=mn&&x<=mx)){el.value=g.t[k]/sc;toast(`Use a number from ${mn} to ${mx}`);return}
+  act('/api/gen',{a:'timing',i:R.tg,cfg:{[k]:Math.round(x*sc)}},'Saved')}
+});
+$('#lockb').onclick=()=>{if(R.un){api('/api/logout',{}).then(()=>{R.un=false;poll();toast('Locked')})}else need(()=>{})};
+addEventListener('hashchange',()=>{if(route()!=='gens'){R.gv=-1;if(R.wiz){api('/api/setup',{a:'cancel'});R.wiz=null}}render();scrollTo({top:0})});
+let ht=0;setInterval(()=>{if(!document.hidden)poll();if(++ht%60===0)loadHist()},1000);
+render();poll();
+
+}
+</script>
+</body>
+</html>
